@@ -15,6 +15,11 @@ const TAIL_EVENTS = 400
 const HEAD_EVENTS = 400
 const EDGE_SCAN_LIMIT = 8000
 const MAX_TASKS = 200
+/** Heat-map columns: the last 13 whole weeks, Monday-first. */
+const STATS_WEEKS = 13
+/** Completion days are bucketed by the user's local date, not UTC. */
+const STATS_TIMEZONE = 'Asia/Shanghai'
+const DAY_MS = 24 * 60 * 60 * 1000
 const PENDING_TYPE_PATTERN = /(^|\/)(question|approval|ask)(\/|$)/i
 const SETTLED_TYPE_PATTERN = /(outcome|answer|answered|result|resolved|decision|reject|accept)$/i
 
@@ -74,6 +79,14 @@ export function apply(ctx) {
           }
           if (pathname === `${ROUTE_PREFIX}/stream`) {
             openStream(res, streams)
+            return
+          }
+          if (pathname === `${ROUTE_PREFIX}/stats`) {
+            try {
+              writeJson(res, 200, { ok: true, ...statsSnapshot(ctx) })
+            } catch (error) {
+              writeJson(res, 500, { ok: false, error: messageOf(error) })
+            }
             return
           }
           if (pathname !== `${ROUTE_PREFIX}/list`) {
@@ -197,6 +210,113 @@ function parentIdOf(header) {
   if (typeof value === 'string') return value
   if (value !== null && typeof value === 'object' && typeof value.id === 'string') return value.id
   return ''
+}
+
+/**
+ * Heat-map data: how many conversations finished on each local day.
+ *
+ * The completion instant is the durable `turn/end` event of the session's last
+ * turn — the same value `/list` reports as `finishedAt`. A session with no such
+ * event (or with an unreadable time) is counted as unattributed rather than
+ * being placed on today, because a fabricated timestamp would make the rhythm
+ * look busier than it was.
+ */
+function statsSnapshot(ctx) {
+  const sessions = ctx.sessions?.list?.() ?? []
+  const { dates, today } = statsCalendar()
+  const counts = new Map(dates.map((date) => [date, 0]))
+  // A parent still waiting on delegated children shows as 执行中 in the list, so
+  // it is not a completion today either.
+  const waitingOnChildren = runningChildParents(sessions)
+  const seen = new Set()
+  let total = 0
+  let unattributed = 0
+  let outOfRange = 0
+
+  for (const session of sessions) {
+    const id = typeof session?.id === 'string' ? session.id : ''
+    if (id === '' || seen.has(id)) continue
+    if (session?.header?.origin === 'subagent') continue
+    seen.add(id)
+    const turn = turnStateOf(session)
+    if (turn.open || turn.end === undefined) continue
+    if (waitingOnChildren.has(id)) continue
+    const finishedAt = timeOf(turn.end)
+    if (finishedAt <= 0) {
+      unattributed += 1
+      continue
+    }
+    const date = dateKeyOf(finishedAt)
+    if (!counts.has(date)) {
+      outOfRange += 1
+      continue
+    }
+    counts.set(date, counts.get(date) + 1)
+    total += 1
+  }
+
+  let max = 0
+  for (const count of counts.values()) {
+    if (count > max) max = count
+  }
+
+  return {
+    timeZone: STATS_TIMEZONE,
+    weeks: STATS_WEEKS,
+    start: dates[0],
+    end: dates[dates.length - 1],
+    today,
+    days: dates.map((date) => ({ date, count: counts.get(date) })),
+    total,
+    max,
+    outOfRange,
+    unattributed,
+  }
+}
+
+/**
+ * The calendar the heat map draws: whole Monday-first weeks, ending with the
+ * week that contains today. Days after today stay in the payload (so the grid
+ * is rectangular) and the browser marks them as future.
+ */
+function statsCalendar() {
+  const today = dateKeyOf(Date.now())
+  const todayMs = civilMs(today)
+  const weekday = new Date(todayMs).getUTCDay()
+  const mondayOffset = (weekday + 6) % 7
+  const startMs = todayMs - (mondayOffset + (STATS_WEEKS - 1) * 7) * DAY_MS
+  const dates = []
+  for (let index = 0; index < STATS_WEEKS * 7; index += 1) dates.push(civilKey(startMs + index * DAY_MS))
+  return { dates, today }
+}
+
+/** Local date (Asia/Shanghai) of an instant, as YYYY-MM-DD. */
+function dateKeyOf(timestamp) {
+  try {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: STATS_TIMEZONE,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(new Date(timestamp))
+    const values = {}
+    for (const part of parts) {
+      if (part.type !== 'literal') values[part.type] = part.value
+    }
+    if (values.year && values.month && values.day) return `${values.year}-${values.month}-${values.day}`
+  } catch {
+    /* no ICU time-zone data: fall through to the fixed offset below */
+  }
+  // Asia/Shanghai has no daylight saving, so +08:00 is exact.
+  return civilKey(timestamp + 8 * 60 * 60 * 1000)
+}
+
+function civilMs(date) {
+  return Date.parse(`${date}T00:00:00.000Z`)
+}
+
+function civilKey(milliseconds) {
+  return new Date(milliseconds).toISOString().slice(0, 10)
 }
 
 /**

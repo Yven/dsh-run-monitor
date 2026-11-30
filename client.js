@@ -37,6 +37,7 @@ window.__ModuleLoader__.load({
     const AWAY_MS = 30000
     /** Sidebar bubble order: most urgent state first. */
     const BADGE_STATES = ['awaiting', 'running', 'completed']
+    const STATS_ENDPOINT = 'run-monitor/api/stats'
 
     // The Host locale ids are "zh" and "en" (LOCALE_IDS in @deepseek-ai/dsh-client-locale);
     // a "zh-CN" dictionary is never looked up while the active locale is "zh".
@@ -74,6 +75,19 @@ window.__ModuleLoader__.load({
         hoursAgo: '{n} 小时前',
         daysAgo: '{n} 天前',
         dir: '目录',
+        stats: '统计',
+        statsHint: '按周查看完成节奏',
+        back: '返回任务列表',
+        statsTitle: '完成热力图',
+        statsTotal: '最近 {weeks} 周 · 完成 {total} 个会话',
+        statsRange: '{start} — {end}',
+        statsDay: '{date} · 完成 {count} 次',
+        statsFuture: '{date} · 还没到',
+        statsLess: '少',
+        statsMore: '多',
+        statsEmpty: '区间内还没有完成的会话',
+        statsError: '读取统计失败：{error}',
+        statsFooter: '每格一天，颜色越深完成越多',
       },
       en: {
         nav: 'Run monitor',
@@ -108,6 +122,19 @@ window.__ModuleLoader__.load({
         hoursAgo: '{n} h ago',
         daysAgo: '{n} d ago',
         dir: 'Directory',
+        stats: 'Stats',
+        statsHint: 'Weekly completion pace',
+        back: 'Back to the task list',
+        statsTitle: 'Completion heat map',
+        statsTotal: 'Last {weeks} weeks · {total} conversations finished',
+        statsRange: '{start} — {end}',
+        statsDay: '{date} · {count} finished',
+        statsFuture: '{date} · upcoming',
+        statsLess: 'Less',
+        statsMore: 'More',
+        statsEmpty: 'Nothing has finished in this range yet',
+        statsError: 'Could not read the statistics: {error}',
+        statsFooter: 'One cell per day; darker means more finished',
       },
     }
 
@@ -133,6 +160,7 @@ window.__ModuleLoader__.load({
       '.dsh-run-monitor-head h2{margin:0;flex:1 1 auto;font-size:13px;font-weight:600;color:var(--dsw-alias-label-primary)}',
       '.dsh-run-monitor-icon-button{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer}',
       '.dsh-run-monitor-icon-button:hover{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}',
+      '.dsh-run-monitor-icon-button.is-active{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}',
       '.dsh-run-monitor-settings{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:7px 12px 8px;border-top:1px solid var(--dsw-alias-border-l1)}',
       '.dsh-run-monitor-setting{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--dsw-alias-label-secondary)}',
       '.dsh-run-monitor-switch{position:relative;flex:none;width:26px;height:15px;padding:0;border:1px solid var(--dsw-alias-border-l2);border-radius:999px;background:var(--dsw-alias-bg-layer-2);cursor:pointer;transition:background .12s ease,border-color .12s ease}',
@@ -142,16 +170,6 @@ window.__ModuleLoader__.load({
       '.dsh-run-monitor-test{flex:none;padding:1px 6px;border:1px solid var(--dsw-alias-border-l1);border-radius:5px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:10.5px;line-height:15px;cursor:pointer}',
       '.dsh-run-monitor-test:hover{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}',
       '.dsh-run-monitor-body{flex:1 1 auto;overflow:auto;padding:2px 10px 8px}',
-      // At-a-glance counters: one chip per state, doubling as that section's toggle.
-      '.dsh-run-monitor-summary{display:flex;flex-wrap:wrap;gap:6px;padding:8px 10px 2px}',
-      '.dsh-run-monitor-chip{display:inline-flex;align-items:center;gap:5px;padding:3px 8px 3px 7px;border:1px solid var(--dsw-alias-border-l1);border-radius:999px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:11.5px;line-height:16px;cursor:pointer}',
-      '.dsh-run-monitor-chip:hover{background:var(--dsw-alias-bg-layer-2)}',
-      '.dsh-run-monitor-chip[aria-expanded="false"]{opacity:.55}',
-      '.dsh-run-monitor-chip__dot{flex:none;width:7px;height:7px;border-radius:50%;background:var(--dsw-alias-state-idle-primary)}',
-      '.dsh-run-monitor-chip[data-state="awaiting"] .dsh-run-monitor-chip__dot{background:var(--dsw-alias-state-error-primary)}',
-      '.dsh-run-monitor-chip[data-state="running"] .dsh-run-monitor-chip__dot{background:var(--dsw-alias-state-warn-primary)}',
-      '.dsh-run-monitor-chip[data-state="completed"] .dsh-run-monitor-chip__dot{background:var(--dsw-alias-brand-primary)}',
-      '.dsh-run-monitor-chip__count{font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-primary)}',
       // Each state is its own card: the head is the control, the rows live inside it.
       '.dsh-run-monitor-section{margin:0 0 8px;border:1px solid var(--dsw-alias-border-l1);border-radius:10px;background:color-mix(in srgb,var(--dsw-alias-bg-layer-2) 55%,transparent);overflow:hidden}',
       '.dsh-run-monitor-section[data-state="awaiting"]{border-color:color-mix(in srgb,var(--dsw-alias-state-error-primary) 42%,var(--dsw-alias-border-l1));box-shadow:inset 3px 0 0 var(--dsw-alias-state-error-primary)}',
@@ -178,6 +196,29 @@ window.__ModuleLoader__.load({
       '.dsh-run-monitor-row__title{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px;line-height:1.45;color:var(--dsw-alias-label-primary)}',
       '.dsh-run-monitor-row__sub{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;line-height:1.4;color:var(--dsw-alias-label-secondary)}',
       '.dsh-run-monitor-empty{padding:8px 10px 10px;font-size:11.5px;color:var(--dsw-alias-label-secondary)}',
+      // Statistics view: a GitHub-style calendar, one column per week.
+      '.dsh-run-monitor-stats{margin:0 0 8px;padding:10px 10px 9px;border:1px solid var(--dsw-alias-border-l1);border-radius:10px;background:color-mix(in srgb,var(--dsw-alias-bg-layer-2) 55%,transparent)}',
+      '.dsh-run-monitor-stats__head{display:flex;align-items:baseline;gap:6px;margin:0 0 8px;font-size:11px;color:var(--dsw-alias-label-secondary)}',
+      '.dsh-run-monitor-stats__title{font-size:11.5px;font-weight:600;color:var(--dsw-alias-label-primary)}',
+      '.dsh-run-monitor-stats__total{margin-left:auto;font-variant-numeric:tabular-nums}',
+      '.dsh-run-monitor-heat{display:flex;gap:3px;overflow-x:auto;padding-bottom:1px}',
+      '.dsh-run-monitor-heat__week{display:flex;flex-direction:column;gap:3px}',
+      // Level 0 is a real, visible cell: every day of the range must read as a day,
+      // otherwise a quiet stretch looks like missing data.
+      // The empty fill is mixed from the label colour instead of a surface token so
+      // it sits clearly away from the card in both appearances.
+      '.dsh-run-monitor-heat__day{flex:none;width:11px;height:11px;border-radius:2px;background:color-mix(in srgb,var(--dsw-alias-label-secondary) 18%,var(--dsw-alias-bg-base));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--dsw-alias-label-secondary) 26%,transparent)}',
+      '.dsh-run-monitor-heat__day:hover{box-shadow:inset 0 0 0 1px var(--dsw-alias-label-primary)}',
+      '.dsh-run-monitor-heat__day[data-level="1"]{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 28%,var(--dsw-alias-bg-layer-1));box-shadow:none}',
+      '.dsh-run-monitor-heat__day[data-level="2"]{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 48%,var(--dsw-alias-bg-layer-1));box-shadow:none}',
+      '.dsh-run-monitor-heat__day[data-level="3"]{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 70%,var(--dsw-alias-bg-layer-1));box-shadow:none}',
+      '.dsh-run-monitor-heat__day[data-level="4"]{background:var(--dsw-alias-brand-primary);box-shadow:none}',
+      '.dsh-run-monitor-heat__day[data-future="true"]{background:transparent;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--dsw-alias-label-secondary) 20%,transparent);opacity:.5}',
+      '.dsh-run-monitor-stats__range{margin:0 0 7px;font-size:10.5px;color:var(--dsw-alias-label-secondary);font-variant-numeric:tabular-nums}',
+      '.dsh-run-monitor-stats__legend{display:flex;align-items:center;justify-content:flex-end;gap:4px;margin-top:7px;font-size:10.5px;color:var(--dsw-alias-label-secondary)}',
+      '.dsh-run-monitor-stats__legend .dsh-run-monitor-heat__day{width:9px;height:9px}',
+      '.dsh-run-monitor-stats__legend .dsh-run-monitor-stats__label{margin:0 2px}',
+      '.dsh-run-monitor-stats__note{margin-top:6px;font-size:10.5px;color:var(--dsw-alias-label-secondary)}',
       '.dsh-run-monitor-footer{padding:6px 12px 8px;border-top:1px solid var(--dsw-alias-border-l1);font-size:11px;color:var(--dsw-alias-label-secondary);opacity:.68}',
       '.dsh-run-monitor-error{padding:6px 10px;font-size:11.5px;color:var(--dsw-alias-state-error-primary)}',
       '.dsh-run-monitor-error button{margin-left:6px;border:0;background:transparent;color:inherit;font:inherit;text-decoration:underline;cursor:pointer}',
@@ -562,6 +603,10 @@ window.__ModuleLoader__.load({
       notices: [],
       pending: [],
       settings: loadSettings(),
+      view: 'tasks',
+      stats: null,
+      statsLoading: false,
+      statsError: '',
       loading: false,
       error: '',
       updatedAt: 0,
@@ -786,7 +831,8 @@ window.__ModuleLoader__.load({
       requestNotifyPermission()
       flushPending()
       const anchor = rectOf(launcherElement)
-      store.set({ open: true, anchor })
+      // Opening always lands on the task list; the stats view is a detour.
+      store.set({ open: true, anchor, view: 'tasks' })
       void refresh()
     }
 
@@ -832,6 +878,29 @@ window.__ModuleLoader__.load({
 
     function url() {
       return routeUrl(ENDPOINT)
+    }
+
+    /** Toggles between the task list and the completion heat map. */
+    function toggleStats() {
+      const view = store.get().view === 'stats' ? 'tasks' : 'stats'
+      store.set({ view })
+      if (view === 'stats') void loadStats()
+    }
+
+    function loadStats() {
+      store.set({ statsLoading: true })
+      return fetch(routeUrl(STATS_ENDPOINT), { headers: { accept: 'application/json' }, credentials: 'same-origin' })
+        .then((response) => {
+          if (!response.ok) throw new Error('HTTP ' + response.status)
+          return response.json()
+        })
+        .then((body) => {
+          if (!body || body.ok !== true || !Array.isArray(body.days)) throw new Error('invalid payload')
+          store.set({ stats: body, statsLoading: false, statsError: '' })
+        })
+        .catch((error) => {
+          store.set({ statsLoading: false, statsError: String(error && error.message ? error.message : error) })
+        })
     }
 
     function routeUrl(path) {
@@ -1097,6 +1166,35 @@ window.__ModuleLoader__.load({
             'button',
             {
               type: 'button',
+              className: 'dsh-run-monitor-icon-button' + (state.view === 'stats' ? ' is-active' : ''),
+              title: state.view === 'stats' ? t('back') : t('statsHint'),
+              'aria-label': state.view === 'stats' ? t('back') : t('statsHint'),
+              'aria-pressed': state.view === 'stats' ? 'true' : 'false',
+              onClick: () => toggleStats(),
+            },
+            h(
+              'svg',
+              {
+                viewBox: '0 0 16 16',
+                width: 14,
+                height: 14,
+                fill: 'none',
+                stroke: 'currentColor',
+                strokeWidth: 1.4,
+                strokeLinecap: 'round',
+                strokeLinejoin: 'round',
+                'aria-hidden': 'true',
+              },
+              h('path', { d: 'M2.5 13V7.5' }),
+              h('path', { d: 'M6.5 13V4.5' }),
+              h('path', { d: 'M10.5 13V9' }),
+              h('path', { d: 'M13.5 13V2.5' }),
+            ),
+          ),
+          h(
+            'button',
+            {
+              type: 'button',
               className: 'dsh-run-monitor-icon-button',
               title: t('close'),
               'aria-label': t('close'),
@@ -1120,8 +1218,6 @@ window.__ModuleLoader__.load({
           ),
         ),
       )
-
-      body.push(summaryBar(counts, collapsed, toggleSection))
 
       const sections = []
       if (state.error !== '') {
@@ -1155,7 +1251,9 @@ window.__ModuleLoader__.load({
         }
       }
 
-      body.push(h('div', { className: 'dsh-run-monitor-body', key: 'body' }, sections))
+      // One body, two views: the stats detour replaces the state cards wholesale.
+      const viewSections = state.view === 'stats' ? [statsPanel(state)] : sections
+      body.push(h('div', { className: 'dsh-run-monitor-body', key: 'body' }, viewSections))
       body.push(
         h(
           'div',
@@ -1164,7 +1262,13 @@ window.__ModuleLoader__.load({
           settingRow('system', 'systemHint'),
         ),
       )
-      body.push(h('footer', { className: 'dsh-run-monitor-footer', key: 'footer' }, t('hint')))
+      body.push(
+        h(
+          'footer',
+          { className: 'dsh-run-monitor-footer', key: 'footer' },
+          t(state.view === 'stats' ? 'statsFooter' : 'hint'),
+        ),
+      )
 
       return h(
         'div',
@@ -1181,6 +1285,98 @@ window.__ModuleLoader__.load({
           onClick: (event) => event.stopPropagation(),
         },
         body,
+      )
+    }
+
+    /**
+     * Completion heat map: one column per week, one cell per day, intensity set
+     * by that day's finished count. Cells after today stay visible but drained
+     * so the grid reads as a calendar rather than as missing data.
+     */
+    function statsPanel(state) {
+      if (state.statsError !== '') {
+        return h(
+          'div',
+          { className: 'dsh-run-monitor-error', key: 'stats-error' },
+          t('statsError', { error: state.statsError }),
+          h(
+            'button',
+            {
+              type: 'button',
+              onClick: () => {
+                void loadStats()
+              },
+            },
+            t('retry'),
+          ),
+        )
+      }
+      const stats = state.stats
+      if (!stats) {
+        return h('div', { className: 'dsh-run-monitor-empty', key: 'stats-loading' }, t('loading'))
+      }
+      const days = Array.isArray(stats.days) ? stats.days : []
+      const weeks = []
+      for (let index = 0; index < days.length; index += 7) weeks.push(days.slice(index, index + 7))
+      const today = typeof stats.today === 'string' ? stats.today : ''
+      const max = Math.max(1, Number(stats.max) || 1)
+      // Four filled levels keep the top of the scale readable even on a busy day.
+      const levelOf = (count) => (count <= 0 ? '0' : String(Math.min(4, Math.max(1, Math.ceil((count / max) * 4)))))
+      const cell = (day, key) => {
+        const date = typeof day?.date === 'string' ? day.date : ''
+        const count = typeof day?.count === 'number' ? day.count : 0
+        const future = today !== '' && date > today
+        return h('div', {
+          key: key ?? date,
+          className: 'dsh-run-monitor-heat__day',
+          'data-level': future ? '0' : levelOf(count),
+          'data-future': future ? 'true' : 'false',
+          title: future ? t('statsFuture', { date }) : t('statsDay', { date, count }),
+        })
+      }
+      const legend = h(
+        'div',
+        { className: 'dsh-run-monitor-stats__legend', key: 'legend' },
+        h('span', { className: 'dsh-run-monitor-stats__label' }, t('statsLess')),
+        ['0', '1', '2', '3', '4'].map((level) =>
+          h('div', { key: 'legend-' + level, className: 'dsh-run-monitor-heat__day', 'data-level': level }),
+        ),
+        h('span', { className: 'dsh-run-monitor-stats__label' }, t('statsMore')),
+      )
+      return h(
+        'section',
+        { className: 'dsh-run-monitor-stats', key: 'stats' },
+        h(
+          'div',
+          { className: 'dsh-run-monitor-stats__head' },
+          h('span', { className: 'dsh-run-monitor-stats__title' }, t('statsTitle')),
+          h(
+            'span',
+            { className: 'dsh-run-monitor-stats__total' },
+            t('statsTotal', { weeks: Number(stats.weeks) || 0, total: Number(stats.total) || 0 }),
+          ),
+        ),
+        h(
+          'div',
+          { className: 'dsh-run-monitor-stats__range' },
+          t('statsRange', {
+            start: typeof stats.start === 'string' ? stats.start : '',
+            end: today !== '' ? today : typeof stats.end === 'string' ? stats.end : '',
+          }),
+        ),
+        h(
+          'div',
+          { className: 'dsh-run-monitor-heat' },
+          weeks.map((week, weekIndex) =>
+            h(
+              'div',
+              { className: 'dsh-run-monitor-heat__week', key: 'week-' + weekIndex },
+              week.map((day, dayIndex) => cell(day, 'day-' + weekIndex + '-' + dayIndex)),
+            ),
+          ),
+        ),
+        legend,
+        Number(stats.total) === 0 ? h('div', { className: 'dsh-run-monitor-stats__note' }, t('statsEmpty')) : null,
       )
     }
 
@@ -1213,32 +1409,6 @@ window.__ModuleLoader__.load({
             onClick: () => testNotice(name === 'system' ? 'system' : 'inApp'),
           },
           t('test'),
-        ),
-      )
-    }
-
-    // Counters first, one chip per state: the numbers are readable before any
-    // row, and each chip also folds its section away.
-    function summaryBar(counts, collapsed, onToggle) {
-      return h(
-        'div',
-        { className: 'dsh-run-monitor-summary', key: 'summary' },
-        GROUPS.map((group) =>
-          h(
-            'button',
-            {
-              type: 'button',
-              key: group.state,
-              className: 'dsh-run-monitor-chip',
-              'data-state': group.state,
-              'aria-expanded': collapsed[group.state] === true ? 'false' : 'true',
-              title: t(group.labelKey),
-              onClick: () => onToggle(group.state),
-            },
-            h('span', { className: 'dsh-run-monitor-chip__dot', 'aria-hidden': 'true' }),
-            h('span', null, t(group.labelKey)),
-            h('span', { className: 'dsh-run-monitor-chip__count' }, String(counts[group.state] || 0)),
-          ),
         ),
       )
     }

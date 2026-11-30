@@ -33,6 +33,16 @@ DSH Web 界面插件。在左侧栏底部加一个「运行监控」入口，点
 - 系统通知的标题带状态前缀，形如 `【已完成】<任务名>` / `【待回复】<任务名>`，正文给目录与提问摘要。
 - 浮窗顶部两个开关可分别关掉内部 / 外部通知；每个开关旁边有「测试」按钮，用来验证该通道是否可用。
 
+**完成热力图**
+
+标题栏「统计」按钮（刷新右侧）切到统计页：一张按周成列的日历，每格一天，颜色越深表示当天完成的会话越多。
+
+- 只统计列表中「已完成」的会话（子代理不计；仍在等子任务的父会话也不算完成），同一会话只按最后一次 `turn/end` 计入一次。
+- 按 Asia/Shanghai 本地日期分桶，没有完成的日期也占一格（空底色），还没到的日子淡显。
+- 悬停显示「日期 · 完成 N 次」，统计卡右上角给出区间总量。
+- 范围固定为最近 13 个完整周（周一开头、含本周），更早的完成不计入；数据来自 `GET /run-monitor/api/stats`。
+- 完成时间取会话日志里 `turn/end` 事件的真实时间，不用创建时间或当前时间兜底；取不到时间的会话计入 `unattributed`，不落格。
+
 ## 安装
 
 直接从 GitHub 安装（源码即产物，不需要编译，也没有第三方依赖）：
@@ -72,7 +82,7 @@ dsh-run-monitor/
 └── .gitignore
 ```
 
-**Host 半**（`index.js`）导出 `inject = ['webServer', 'sessions']`，用 `ctx.webServer.register` 注册两个只读路由：`GET /run-monitor/api/list` 返回快照，`GET /run-monitor/api/stream` 是变化推送流。列表返回：
+**Host 半**（`index.js`）导出 `inject = ['webServer', 'sessions']`，用 `ctx.webServer.register` 注册三个只读路由：`GET /run-monitor/api/list` 返回快照，`GET /run-monitor/api/stream` 是变化推送流，`GET /run-monitor/api/stats` 返回完成热力图的按日聚合。列表返回：
 
 ```json
 { "ok": true, "now": 1700000000000,
