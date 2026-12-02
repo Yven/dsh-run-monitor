@@ -6,6 +6,10 @@
  * render the sidebar monitor without streaming raw session events.
  */
 
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
+
 const ROUTE_PREFIX = '/run-monitor/api'
 /** Coalesces bursts of session events into one "something changed" ping. */
 const BROADCAST_MS = 250
@@ -20,12 +24,27 @@ const STATS_WEEKS = 13
 /** Completion days are bucketed by the user's local date, not UTC. */
 const STATS_TIMEZONE = 'Asia/Shanghai'
 const DAY_MS = 24 * 60 * 60 * 1000
+/** Upper bound on sessions scanned for the heat map (newest first). */
+const STATS_SESSION_LIMIT = 400
+/** How many of a session's most recent turns are folded into the map. */
+const STATS_TURNS_PER_SESSION = 100
+/** One backfill read may take this long before it is retried later. */
+const STATS_BACKFILL_TIMEOUT_MS = 3000
+/** Unknown sessions recovered per background round. */
+const STATS_BACKFILL_BATCH = 8
+/** How long a slow Session is skipped before another attempt. */
+const STATS_SLOW_RETRY_MS = 60000
+/** Plugin-owned durable record of witnessed completions. */
+const LEDGER_DIR = join(homedir(), '.dsh', 'run-monitor')
+const LEDGER_PATH = join(LEDGER_DIR, 'stats.json')
+const LEDGER_SAVE_MS = 1500
 const PENDING_TYPE_PATTERN = /(^|\/)(question|approval|ask)(\/|$)/i
 const SETTLED_TYPE_PATTERN = /(outcome|answer|answered|result|resolved|decision|reject|accept)$/i
 
 export const inject = ['webServer', 'sessions']
 
 export function apply(ctx) {
+  ledgerLoad()
   // Connected browsers the change feed pushes to. The feed carries no payload:
   // it only says "the session log moved", and the client refetches the snapshot.
   const streams = new Set()
@@ -83,7 +102,9 @@ export function apply(ctx) {
           }
           if (pathname === `${ROUTE_PREFIX}/stats`) {
             try {
-              writeJson(res, 200, { ok: true, ...statsSnapshot(ctx) })
+              const snapshot = await statsSnapshot(ctx, true)
+              writeJson(res, 200, { ok: true, ...snapshot })
+              scheduleBackfill(ctx)
             } catch (error) {
               writeJson(res, 500, { ok: false, error: messageOf(error) })
             }
@@ -94,7 +115,9 @@ export function apply(ctx) {
             return
           }
           try {
-            writeJson(res, 200, { ok: true, now: Date.now(), tasks: snapshot(ctx) })
+            const tasks = snapshot(ctx)
+            absorbTasks(tasks)
+            writeJson(res, 200, { ok: true, now: Date.now(), tasks })
           } catch (error) {
             writeJson(res, 500, { ok: false, error: messageOf(error) })
           }
@@ -102,6 +125,20 @@ export function apply(ctx) {
       }),
     'dsh-run-monitor: task list route',
   )
+
+  // Recover older history on a slow cadence: the ledger already answers every
+  // request, so this only widens coverage and never blocks a response.
+  ctx.effect(() => {
+    const tick = () => scheduleBackfill(ctx)
+    const first = setTimeout(tick, 3000)
+    const timer = setInterval(tick, 8000)
+    if (typeof first.unref === 'function') first.unref()
+    if (typeof timer.unref === 'function') timer.unref()
+    return () => {
+      clearTimeout(first)
+      clearInterval(timer)
+    }
+  }, 'dsh-run-monitor: stats backfill')
 }
 
 /**
@@ -215,45 +252,52 @@ function parentIdOf(header) {
 /**
  * Heat-map data: how many conversations finished on each local day.
  *
- * The completion instant is the durable `turn/end` event of the session's last
- * turn — the same value `/list` reports as `finishedAt`. A session with no such
- * event (or with an unreadable time) is counted as unattributed rather than
- * being placed on today, because a fabricated timestamp would make the rhythm
- * look busier than it was.
+ * The source is the durable Session log corpus (`sessionQuery`), not the live
+ * Session table: a conversation removed from the sidebar, archived, or lost to a
+ * restart still has its `turn/end` events on disk, so history does not evaporate.
+ * When the corpus is unavailable (older Host), live Sessions are the fallback.
+ *
+ * A turn that ends twice on the same day counts that conversation once for the
+ * day; a conversation that finishes again on another day earns a second mark,
+ * because that day's work really happened. Sessions without a readable
+ * `turn/end` time are reported as unattributed instead of being dated today.
  */
-function statsSnapshot(ctx) {
-  const sessions = ctx.sessions?.list?.() ?? []
+async function statsSnapshot(ctx) {
   const { dates, today } = statsCalendar()
+  ledgerLoad()
+  const source = ledger.size > 0 ? 'ledger' : 'empty'
+  const { pending, backfilled, failures } = backfillState
+
   const counts = new Map(dates.map((date) => [date, 0]))
-  // A parent still waiting on delegated children shows as 执行中 in the list, so
-  // it is not a completion today either.
-  const waitingOnChildren = runningChildParents(sessions)
-  const seen = new Set()
-  let total = 0
+  /** Per day: which conversations already earned today's mark. */
+  const daySessions = new Map(dates.map((date) => [date, new Set()]))
+  let sessions = 0
+  let turns = 0
   let unattributed = 0
   let outOfRange = 0
 
-  for (const session of sessions) {
-    const id = typeof session?.id === 'string' ? session.id : ''
-    if (id === '' || seen.has(id)) continue
-    if (session?.header?.origin === 'subagent') continue
-    seen.add(id)
-    const turn = turnStateOf(session)
-    if (turn.open || turn.end === undefined) continue
-    if (waitingOnChildren.has(id)) continue
-    const finishedAt = timeOf(turn.end)
-    if (finishedAt <= 0) {
-      unattributed += 1
-      continue
+  for (const [id, times] of ledger) {
+    sessions += 1
+    for (const finishedAt of times) {
+      turns += 1
+      if (finishedAt <= 0) {
+        unattributed += 1
+        continue
+      }
+      const date = dateKeyOf(finishedAt)
+      const marked = daySessions.get(date)
+      if (marked === undefined) {
+        outOfRange += 1
+        continue
+      }
+      if (marked.has(id)) continue
+      marked.add(id)
+      counts.set(date, counts.get(date) + 1)
     }
-    const date = dateKeyOf(finishedAt)
-    if (!counts.has(date)) {
-      outOfRange += 1
-      continue
-    }
-    counts.set(date, counts.get(date) + 1)
-    total += 1
   }
+
+  let total = 0
+  for (const count of counts.values()) total += count
 
   let max = 0
   for (const count of counts.values()) {
@@ -261,6 +305,7 @@ function statsSnapshot(ctx) {
   }
 
   return {
+    source,
     timeZone: STATS_TIMEZONE,
     weeks: STATS_WEEKS,
     start: dates[0],
@@ -269,9 +314,249 @@ function statsSnapshot(ctx) {
     days: dates.map((date) => ({ date, count: counts.get(date) })),
     total,
     max,
+    sessions,
+    turns,
+    pending,
+    backfilled,
+    failures,
     outOfRange,
     unattributed,
   }
+}
+
+/** Sessions whose log read exceeded the deadline; value = retry-after time. */
+const slowSessions = new Map()
+
+function withTimeout(promise, ms) {
+  return new Promise((resolve) => {
+    let settled = false
+    const timer = setTimeout(() => {
+      if (settled) return
+      settled = true
+      resolve({ ok: false })
+    }, ms)
+    promise.then(
+      (value) => {
+        if (settled) return
+        settled = true
+        clearTimeout(timer)
+        resolve({ ok: true, value })
+      },
+      () => {
+        if (settled) return
+        settled = true
+        clearTimeout(timer)
+        resolve({ ok: false })
+      },
+    )
+  })
+}
+
+/**
+ * Durable ledger: sessionId -> every completion instant this plugin witnessed.
+ *
+ * Derived statistics are worthless if a restart wipes them, and DSH's own log
+ * corpus is 600+ MB of compressed history that cannot be scanned per request.
+ * So the plugin keeps its own small record: every completion it sees is merged
+ * here and flushed to `~/.dsh/run-monitor/stats.json`.
+ */
+const ledger = new Map()
+let ledgerLoaded = false
+let ledgerDirty = false
+let ledgerTimer = null
+
+function ledgerLoad() {
+  if (ledgerLoaded) return
+  ledgerLoaded = true
+  try {
+    const body = JSON.parse(readFileSync(LEDGER_PATH, 'utf8'))
+    const sessions = body !== null && typeof body === 'object' && body.sessions ? body.sessions : {}
+    for (const [id, times] of Object.entries(sessions)) {
+      if (typeof id !== 'string' || id === '' || !Array.isArray(times)) continue
+      const clean = mergeTimes([], times).slice(-STATS_TURNS_PER_SESSION)
+      if (clean.length > 0) ledger.set(id, clean)
+    }
+  } catch {
+    // No ledger yet, or an unreadable one: starting empty is correct.
+  }
+}
+
+function mergeTimes(left, right) {
+  const merged = (left ?? []).concat(right ?? []).filter((time) => typeof time === 'number' && time > 0)
+  merged.sort((first, second) => first - second)
+  const out = []
+  for (const time of merged) {
+    if (out.length === 0 || out[out.length - 1] !== time) out.push(time)
+  }
+  return out
+}
+
+/** Merges completions into the ledger; returns whether anything changed. */
+function ledgerRemember(sessionId, times) {
+  if (typeof sessionId !== 'string' || sessionId === '') return false
+  const clean = mergeTimes([], times).slice(-STATS_TURNS_PER_SESSION)
+  if (clean.length === 0) return false
+  const known = ledger.get(sessionId) ?? []
+  const merged = mergeTimes(known, clean).slice(-STATS_TURNS_PER_SESSION)
+  if (merged.length === known.length && merged[merged.length - 1] === known[known.length - 1]) return false
+  ledger.set(sessionId, merged)
+  ledgerDirty = true
+  ledgerScheduleSave()
+  return true
+}
+
+function ledgerScheduleSave() {
+  if (ledgerTimer !== null) return
+  ledgerTimer = setTimeout(() => {
+    ledgerTimer = null
+    ledgerSave()
+  }, LEDGER_SAVE_MS)
+  if (typeof ledgerTimer.unref === 'function') ledgerTimer.unref()
+}
+
+function ledgerSave() {
+  if (!ledgerDirty) return
+  ledgerDirty = false
+  try {
+    mkdirSync(LEDGER_DIR, { recursive: true })
+    const body = { version: 1, updatedAt: Date.now(), sessions: Object.fromEntries(ledger) }
+    const temporary = `${LEDGER_PATH}.tmp`
+    writeFileSync(temporary, JSON.stringify(body), 'utf8')
+    renameSync(temporary, LEDGER_PATH)
+  } catch {
+    ledgerDirty = true
+  }
+}
+
+/** Folds every finished task the list already computed into the ledger. */
+function absorbTasks(tasks) {
+  ledgerLoad()
+  for (const task of tasks) {
+    if (task === null || typeof task !== 'object' || task.state !== 'completed') continue
+    const finishedAt = numberOr(task.finishedAt, 0)
+    if (finishedAt > 0) ledgerRemember(task.id, [finishedAt])
+  }
+}
+
+/** Progress of the background history recovery, reported by /stats. */
+const backfillState = { pending: 0, backfilled: 0, failures: 0, done: false }
+let backfillRunning = false
+
+/**
+ * Recovers completions from sessions the ledger has never seen.
+ *
+ * One session per call, off the request path: the dry stats response comes from
+ * the ledger alone, and this slowly widens the coverage in the background. A
+ * session whose log is too slow is skipped for a minute instead of being retried
+ * in a tight loop.
+ */
+function scheduleBackfill(ctx) {
+  if (backfillRunning || backfillState.done) return
+  backfillRunning = true
+  setTimeout(() => {
+    void backfillStep(ctx)
+      .catch(() => {
+        backfillState.failures += 1
+      })
+      .finally(() => {
+        backfillRunning = false
+      })
+  }, 0)
+}
+
+async function backfillStep(ctx) {
+  const query = ctx.get?.('sessionQuery')
+  if (query === undefined || query === null || typeof query.listSessions !== 'function') {
+    backfillState.done = true
+    return
+  }
+  const records = await corpusRecords(query).catch(() => [])
+  const unknown = records
+    .filter((record) => record?.header?.origin !== 'subagent')
+    .filter((record) => typeof record?.header?.id === 'string' && !ledger.has(record.header.id))
+    .sort((left, right) => numberOr(right.header?.createdAt, 0) - numberOr(left.header?.createdAt, 0))
+    .slice(0, STATS_SESSION_LIMIT)
+  backfillState.pending = unknown.length
+  if (unknown.length === 0) {
+    backfillState.done = true
+    return
+  }
+  const batch = unknown
+    .filter((item) => {
+      const retryAt = slowSessions.get(item.header.id)
+      return retryAt === undefined || Date.now() >= retryAt
+    })
+    .slice(0, STATS_BACKFILL_BATCH)
+  await Promise.all(
+    batch.map(async (record) => {
+      const id = record.header.id
+      try {
+        let times = []
+        if (record.live === true) {
+          const session = ctx.sessions?.get?.(id)
+          times = session !== undefined ? endingsFromSession(session) : []
+        } else {
+          const read = await withTimeout(readEndings(query, id), STATS_BACKFILL_TIMEOUT_MS)
+          if (!read.ok) {
+            slowSessions.set(id, Date.now() + STATS_SLOW_RETRY_MS)
+            return
+          }
+          times = read.value
+        }
+        if (ledgerRemember(id, times)) {
+          backfillState.backfilled += 1
+          backfillState.pending = Math.max(0, backfillState.pending - 1)
+        }
+      } catch {
+        backfillState.failures += 1
+      }
+    }),
+  )
+}
+
+/**
+ * `listEvents` is the cheap read: it returns type/time/seq records instead of
+ * semantic documents with their full text, which makes scanning a long log
+ * affordable. `filterEvents` stays as a fallback for Hosts without it.
+ */
+async function readEndings(query, sessionId) {
+  let events = []
+  if (query !== undefined && query !== null && typeof query.listEvents === 'function') {
+    events = (await query.listEvents(sessionId)) ?? []
+  } else if (query !== undefined && query !== null && typeof query.filterEvents === 'function') {
+    events = (await query.filterEvents(sessionId, [{ kind: 'type', values: ['turn/end'] }])) ?? []
+  }
+  return events
+    .filter((event) => event?.type === 'turn/end')
+    .map((event) => numberOr(event?.time, 0))
+    .filter((time) => time > 0)
+    .slice(-STATS_TURNS_PER_SESSION)
+}
+
+/** Every completion of a live Session, straight from its in-memory log. */
+function endingsFromSession(session) {
+  let events = []
+  try {
+    events = session.snapshotEvents()
+  } catch {
+    return []
+  }
+  return events
+    .filter((event) => event?.type === 'turn/end')
+    .map((event) => numberOr(event?.time, 0))
+    .filter((time) => time > 0)
+    .slice(-STATS_TURNS_PER_SESSION)
+}
+
+/** The corpus listing changes slowly; reuse it across budgeted rounds. */
+let corpusCache = { at: 0, records: [] }
+const CORPUS_TTL_MS = 60000
+
+async function corpusRecords(query) {
+  if (Date.now() - corpusCache.at < CORPUS_TTL_MS && corpusCache.records.length > 0) return corpusCache.records
+  const records = (await query.listSessions()) ?? []
+  corpusCache = { at: Date.now(), records }
+  return records
 }
 
 /**

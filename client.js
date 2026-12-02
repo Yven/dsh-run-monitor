@@ -38,6 +38,8 @@ window.__ModuleLoader__.load({
     /** Sidebar bubble order: most urgent state first. */
     const BADGE_STATES = ['awaiting', 'running', 'completed']
     const STATS_ENDPOINT = 'run-monitor/api/stats'
+    /** While the statistics view is open, re-read the growing cache. */
+    const STATS_POLL_MS = 2500
 
     // The Host locale ids are "zh" and "en" (LOCALE_IDS in @deepseek-ai/dsh-client-locale);
     // a "zh-CN" dictionary is never looked up while the active locale is "zh".
@@ -86,6 +88,7 @@ window.__ModuleLoader__.load({
         statsLess: '少',
         statsMore: '多',
         statsEmpty: '区间内还没有完成的会话',
+        statsPending: '正在补齐更早的记录…',
         statsError: '读取统计失败：{error}',
         statsFooter: '每格一天，颜色越深完成越多',
       },
@@ -133,6 +136,7 @@ window.__ModuleLoader__.load({
         statsLess: 'Less',
         statsMore: 'More',
         statsEmpty: 'Nothing has finished in this range yet',
+        statsPending: 'Still reading older records…',
         statsError: 'Could not read the statistics: {error}',
         statsFooter: 'One cell per day; darker means more finished',
       },
@@ -887,8 +891,8 @@ window.__ModuleLoader__.load({
       if (view === 'stats') void loadStats()
     }
 
-    function loadStats() {
-      store.set({ statsLoading: true })
+    function loadStats(quiet) {
+      if (quiet !== true) store.set({ statsLoading: true })
       return fetch(routeUrl(STATS_ENDPOINT), { headers: { accept: 'application/json' }, credentials: 'same-origin' })
         .then((response) => {
           if (!response.ok) throw new Error('HTTP ' + response.status)
@@ -1084,6 +1088,19 @@ window.__ModuleLoader__.load({
         }
         store.set({ counts })
       }, [state.tasks, statusMap])
+
+      React.useEffect(() => {
+        if (!state.open) return undefined
+        if (state.view !== 'stats') return undefined
+        // The Host fills its statistics cache in the background; polling keeps
+        // the grid growing while the old records are still being read.
+        const timer = window.setInterval(() => {
+          void loadStats(true)
+        }, STATS_POLL_MS)
+        return () => {
+          window.clearInterval(timer)
+        }
+      }, [state.open, state.view])
 
       React.useEffect(() => {
         if (!state.open) return undefined
@@ -1364,6 +1381,9 @@ window.__ModuleLoader__.load({
             end: today !== '' ? today : typeof stats.end === 'string' ? stats.end : '',
           }),
         ),
+        Number(stats.pending) > 0
+          ? h('div', { className: 'dsh-run-monitor-stats__note' }, t('statsPending'))
+          : null,
         h(
           'div',
           { className: 'dsh-run-monitor-heat' },
