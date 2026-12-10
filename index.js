@@ -19,6 +19,8 @@ const TAIL_EVENTS = 400
 const HEAD_EVENTS = 400
 const EDGE_SCAN_LIMIT = 8000
 const MAX_TASKS = 200
+/** Sessions the browser explicitly pushed back to unread (per request). */
+const PINNED_LIMIT = 20
 /** Heat-map columns: the last 13 whole weeks, Monday-first. */
 const STATS_WEEKS = 13
 /** Completion days are bucketed by the user's local date, not UTC. */
@@ -29,9 +31,11 @@ const STATS_SESSION_LIMIT = 400
 /** How many of a session's most recent turns are folded into the map. */
 const STATS_TURNS_PER_SESSION = 100
 /** One backfill read may take this long before it is retried later. */
-const STATS_BACKFILL_TIMEOUT_MS = 3000
+const STATS_BACKFILL_TIMEOUT_MS = 8000
 /** Unknown sessions recovered per background round. */
 const STATS_BACKFILL_BATCH = 8
+/** Attempts before an unreadable log is left out of the heat map. */
+const STATS_BACKFILL_TRIES = 3
 /** How long a slow Session is skipped before another attempt. */
 const STATS_SLOW_RETRY_MS = 60000
 /** Plugin-owned durable record of witnessed completions. */
@@ -116,6 +120,7 @@ export function apply(ctx) {
           }
           try {
             const tasks = snapshot(ctx)
+            await appendPinnedTasks(ctx, tasks, pinnedIdsOf(requestUrl))
             absorbTasks(tasks)
             writeJson(res, 200, { ok: true, now: Date.now(), tasks })
           } catch (error) {
@@ -225,6 +230,84 @@ function snapshot(ctx) {
   return tasks.slice(0, MAX_TASKS)
 }
 
+/** `?pinned=a,b` — the browser's mark-as-unread set, bounded and sanitized. */
+function pinnedIdsOf(url) {
+  const raw = url.searchParams.get('pinned') ?? ''
+  return raw
+    .split(',')
+    .map((id) => id.trim())
+    .filter((id) => /^[A-Za-z0-9_.-]{1,80}$/u.test(id))
+    .slice(0, PINNED_LIMIT)
+}
+
+/**
+ * A completion the user pushed back to unread can be older than this process:
+ * the Session may no longer be live, so it is absent from `snapshot`. Rebuild
+ * its row from the durable corpus listing (metadata only) instead of dropping
+ * the marker silently.
+ */
+async function appendPinnedTasks(ctx, tasks, ids) {
+  if (ids.length === 0) return
+  const known = new Set(tasks.map((task) => task.id))
+  const missing = ids.filter((id) => !known.has(id))
+  if (missing.length === 0) return
+  const query = ctx.get?.('sessionQuery')
+  if (!query || typeof query.listSessions !== 'function') return
+
+  let records = []
+  try {
+    const listed = await withTimeout(query.listSessions(), 4000)
+    if (listed.ok && Array.isArray(listed.value)) records = listed.value
+  } catch {
+    return
+  }
+  const byId = new Map()
+  for (const record of records) {
+    const id = record?.header?.id
+    if (typeof id === 'string') byId.set(id, record)
+  }
+
+  const titles = new Map()
+  try {
+    if (typeof query.readTitleSnapshots === 'function') {
+      const read = await withTimeout(query.readTitleSnapshots(missing), 4000)
+      if (read.ok && Array.isArray(read.value)) {
+        for (const item of read.value) {
+          const title = item?.status === 'fulfilled' ? item.value?.title?.title : ''
+          if (typeof title === 'string' && title.trim() !== '') titles.set(item.sessionId, title.trim())
+        }
+      }
+    }
+  } catch {
+    /* titles are optional: the directory label is still a usable row title */
+  }
+
+  const groups = workspaceLabels(ctx)
+  for (const id of missing) {
+    const record = byId.get(id)
+    const header = record?.header
+    if (header === undefined || header === null) continue
+    if (header.origin === 'subagent') continue
+    const cwd = typeof header.cwd === 'string' ? header.cwd : ''
+    tasks.push({
+      id,
+      title: titles.get(id) || basename(cwd) || id,
+      state: 'completed',
+      childRunning: false,
+      group: groups.get(id) ?? { label: basename(cwd), path: cwd },
+      turn: 0,
+      lastActivity: '',
+      reason: 'completed',
+      createdAt: numberOr(header.createdAt, 0),
+      updatedAt: Date.now(),
+      finishedAt: 0,
+      cwd,
+      agentPreset: typeof header.agentPreset === 'string' ? header.agentPreset : '',
+      pinned: true,
+    })
+  }
+}
+
 /**
  * Subagent sessions are never listed as tasks, but their liveness is what keeps
  * a finished-looking parent in 执行中: the main agent ended its turn and is
@@ -318,6 +401,7 @@ async function statsSnapshot(ctx) {
     turns,
     pending,
     backfilled,
+    skipped: backfillState.skipped,
     failures,
     outOfRange,
     unattributed,
@@ -439,7 +523,12 @@ function absorbTasks(tasks) {
 }
 
 /** Progress of the background history recovery, reported by /stats. */
-const backfillState = { pending: 0, backfilled: 0, failures: 0, done: false }
+const backfillState = { pending: 0, backfilled: 0, failures: 0, skipped: 0, done: false }
+/** Attempts per Session, so one unreadable log cannot keep the hint alive. */
+const backfillTries = new Map()
+const skippedSessions = new Set()
+/** Sessions read successfully but holding no completion at all. */
+const emptySessions = new Set()
 let backfillRunning = false
 
 /**
@@ -474,9 +563,15 @@ async function backfillStep(ctx) {
   const unknown = records
     .filter((record) => record?.header?.origin !== 'subagent')
     .filter((record) => typeof record?.header?.id === 'string' && !ledger.has(record.header.id))
+    // A session whose log cannot be read in time is dropped after a few tries,
+    // otherwise the "still reading" hint would stay up forever.
+    .filter((record) => !skippedSessions.has(record.header.id))
+    // Readable but without a single completion — nothing to record, nothing to retry.
+    .filter((record) => !emptySessions.has(record.header.id))
     .sort((left, right) => numberOr(right.header?.createdAt, 0) - numberOr(left.header?.createdAt, 0))
     .slice(0, STATS_SESSION_LIMIT)
   backfillState.pending = unknown.length
+  backfillState.skipped = skippedSessions.size
   if (unknown.length === 0) {
     backfillState.done = true
     return
@@ -498,13 +593,19 @@ async function backfillStep(ctx) {
         } else {
           const read = await withTimeout(readEndings(query, id), STATS_BACKFILL_TIMEOUT_MS)
           if (!read.ok) {
-            slowSessions.set(id, Date.now() + STATS_SLOW_RETRY_MS)
+            const tries = (backfillTries.get(id) ?? 0) + 1
+            backfillTries.set(id, tries)
+            if (tries >= STATS_BACKFILL_TRIES) skippedSessions.add(id)
+            else slowSessions.set(id, Date.now() + STATS_SLOW_RETRY_MS)
             return
           }
           times = read.value
         }
         if (ledgerRemember(id, times)) {
           backfillState.backfilled += 1
+          backfillState.pending = Math.max(0, backfillState.pending - 1)
+        } else if (times.length === 0) {
+          emptySessions.add(id)
           backfillState.pending = Math.max(0, backfillState.pending - 1)
         }
       } catch {

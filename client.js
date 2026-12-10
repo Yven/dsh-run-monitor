@@ -27,6 +27,9 @@ window.__ModuleLoader__.load({
     const PANEL_WIDTH = 340
     const SEEN_KEY = 'dsh-run-monitor:seen-completed'
     const SEEN_LIMIT = 300
+    /** Sessions pushed back to "unread" from the sidebar's right-click menu. */
+    const FORCED_KEY = 'dsh-run-monitor:forced-unread'
+    const FORCED_LIMIT = 20
     const NOTIFY_KEY = 'dsh-run-monitor:notify'
     const NOTICE_MS = 3000
     const NOTICE_LIMIT = 3
@@ -55,6 +58,7 @@ window.__ModuleLoader__.load({
         noRunning: '没有正在执行的任务',
         noAwaiting: '没有等待回复的任务',
         noCompleted: '没有未读的已完成任务',
+        markUnread: '标为未读',
         childRunning: '子任务运行中',
         loading: '加载中…',
         error: '读取任务列表失败：{error}',
@@ -88,7 +92,7 @@ window.__ModuleLoader__.load({
         statsLess: '少',
         statsMore: '多',
         statsEmpty: '区间内还没有完成的会话',
-        statsPending: '正在补齐更早的记录…',
+        statsPending: '正在后台补齐更早的记录，剩余 {n} 个会话…',
         statsError: '读取统计失败：{error}',
         statsFooter: '每格一天，颜色越深完成越多',
       },
@@ -103,6 +107,7 @@ window.__ModuleLoader__.load({
         noRunning: 'No task is running right now',
         noAwaiting: 'No task is waiting for a reply',
         noCompleted: 'No unread finished task',
+        markUnread: 'Mark as unread',
         childRunning: 'Child task running',
         loading: 'Loading…',
         error: 'Could not read the task list: {error}',
@@ -136,7 +141,7 @@ window.__ModuleLoader__.load({
         statsLess: 'Less',
         statsMore: 'More',
         statsEmpty: 'Nothing has finished in this range yet',
-        statsPending: 'Still reading older records…',
+        statsPending: 'Reading older records in the background — {n} sessions left…',
         statsError: 'Could not read the statistics: {error}',
         statsFooter: 'One cell per day; darker means more finished',
       },
@@ -224,6 +229,8 @@ window.__ModuleLoader__.load({
       '.dsh-run-monitor-stats__legend .dsh-run-monitor-stats__label{margin:0 2px}',
       '.dsh-run-monitor-stats__note{margin-top:6px;font-size:10.5px;color:var(--dsw-alias-label-secondary)}',
       '.dsh-run-monitor-footer{padding:6px 12px 8px;border-top:1px solid var(--dsw-alias-border-l1);font-size:11px;color:var(--dsw-alias-label-secondary);opacity:.68}',
+      '.dsh-run-monitor-menu-item{display:flex;align-items:center;gap:6px;width:100%}',
+      '.dsh-run-monitor-unread-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--dsw-alias-state-success-primary);box-shadow:0 0 0 2px color-mix(in srgb,var(--dsw-alias-state-success-primary) 22%,transparent)}',
       '.dsh-run-monitor-error{padding:6px 10px;font-size:11.5px;color:var(--dsw-alias-state-error-primary)}',
       '.dsh-run-monitor-error button{margin-left:6px;border:0;background:transparent;color:inherit;font:inherit;text-decoration:underline;cursor:pointer}',
       '.dsh-run-monitor-notices{position:fixed;z-index:70;display:flex;flex-direction:column-reverse;gap:10px;pointer-events:none}',
@@ -286,6 +293,50 @@ window.__ModuleLoader__.load({
     }
 
     /**
+     * The right-click "mark as unread" verb: the shell's status projection is
+     * read-only, so an explicit id set overrides it until the task is opened
+     * from the popover again.
+     */
+    const forcedUnread = loadForcedUnread()
+
+    // True once the shared context-menu service accepted our contribution;
+    // the legacy list row then stays out of the way.
+    let nativeSessionMenu = false
+
+    function loadForcedUnread() {
+      try {
+        const raw = window.localStorage.getItem(FORCED_KEY)
+        const parsed = raw ? JSON.parse(raw) : []
+        return new Set(Array.isArray(parsed) ? parsed.filter((id) => typeof id === 'string') : [])
+      } catch {
+        return new Set()
+      }
+    }
+
+    function saveForcedUnread() {
+      const ids = Array.from(forcedUnread)
+      try {
+        window.localStorage.setItem(FORCED_KEY, JSON.stringify(ids.slice(Math.max(0, ids.length - FORCED_LIMIT))))
+      } catch (error) {
+        console.error('[run-monitor] could not persist unread markers:', error)
+      }
+    }
+
+    function markForcedUnread(sessionId) {
+      if (typeof sessionId !== 'string' || sessionId === '') return
+      forcedUnread.add(sessionId)
+      saveForcedUnread()
+      store.set({})
+      void refresh()
+    }
+
+    function clearForcedUnread(sessionId) {
+      if (!forcedUnread.delete(sessionId)) return
+      saveForcedUnread()
+      store.set({})
+    }
+
+    /**
      * Two independent channels: the in-app bubble and the OS notification.
      * Both start switched on, and the choice survives reloads.
      */
@@ -321,6 +372,7 @@ window.__ModuleLoader__.load({
      * when the projection does not carry this session.
      */
     function isUnreadCompletion(task, statusMap, seenKeys) {
+      if (forcedUnread.has(task.id)) return true
       if (statusMap && typeof statusMap.get === 'function') {
         const status = statusMap.get(task.id)
         if (status && typeof status.completionUnread === 'boolean') return status.completionUnread
@@ -661,6 +713,59 @@ window.__ModuleLoader__.load({
         }
         openTarget = openSession
 
+        // Sidebar right-click: the shared context menu takes per-target
+        // contributions, so a completion the user already read can be pushed
+        // back to unread without touching the shell's own read state.
+        if (typeof ctx.inject === 'function') {
+          try {
+            ctx.inject(['contextMenus'], (scoped) => {
+              const menus = scoped?.contextMenus ?? scoped?.get?.('contextMenus')
+              if (!menus || typeof menus.register !== 'function') return
+              try {
+                const off = menus.register({
+                  id: 'dsh-run-monitor-session',
+                  target: 'session',
+                  order: 650,
+                  resolve: (target) => {
+                    const sessionId = target?.sessionId
+                    if (typeof sessionId !== 'string' || sessionId === '') return []
+                    return [
+                      {
+                        id: 'dsh-run-monitor-unread',
+                        label: t('markUnread'),
+                        run: () => markForcedUnread(sessionId),
+                      },
+                    ]
+                  },
+                })
+                if (typeof off === 'function') ctx.effect(() => off, 'dsh-run-monitor: session menu')
+                nativeSessionMenu = true
+              } catch (error) {
+                console.error('[run-monitor] context menu registration failed:', error)
+              }
+            })
+          } catch (error) {
+            console.error('[run-monitor] context menu injection failed:', error)
+          }
+        }
+
+        // Older shells render the sidebar's session menu from a list slot
+        // instead of the shared menu service; the row hides itself when the
+        // native service is present so the action is never offered twice.
+        ctx.slots.inject('sidebar.workspaces.session.menu.item', () =>
+          ctx.slots.register(
+            { name: 'sidebar.workspaces.session.menu.item', id: 'dsh-run-monitor.unread', order: 460 },
+            (props) => h(UnreadMenuItem, { sessionId: props?.sessionId, useMenuOpenState: props?.useMenuOpenState }),
+          ),
+        )
+
+        ctx.slots.inject('sidebar.session.row.leading', () =>
+          ctx.slots.register(
+            { name: 'sidebar.session.row.leading', id: 'dsh-run-monitor.unread-dot', order: 40 },
+            (props) => h(UnreadDot, { sessionId: props?.sessionId }),
+          ),
+        )
+
         ctx.slots.inject('sidebar.footer.action', () =>
           ctx.slots.register(
             { name: 'sidebar.footer.action', id: 'dsh-run-monitor', order: 22 },
@@ -881,7 +986,9 @@ window.__ModuleLoader__.load({
     }
 
     function url() {
-      return routeUrl(ENDPOINT)
+      const ids = Array.from(forcedUnread)
+      if (ids.length === 0) return routeUrl(ENDPOINT)
+      return routeUrl(ENDPOINT + '?pinned=' + encodeURIComponent(ids.join(',')))
     }
 
     /** Toggles between the task list and the completion heat map. */
@@ -981,6 +1088,51 @@ window.__ModuleLoader__.load({
           ),
         ),
       )
+    }
+
+    function UnreadMenuItem(props) {
+      if (nativeSessionMenu) return null
+      const sessionId = props?.sessionId
+      if (typeof sessionId !== 'string' || sessionId === '') return null
+      const openState = typeof props?.useMenuOpenState === 'function' ? props.useMenuOpenState() : null
+      const close = Array.isArray(openState) && typeof openState[1] === 'function' ? openState[1] : null
+      const onSelect = () => {
+        if (close !== null) close(false)
+        markForcedUnread(sessionId)
+      }
+      return h(
+        'button',
+        { type: 'button', role: 'menuitem', className: 'dsh-run-monitor-menu-item', onClick: onSelect },
+        h(
+          'svg',
+          {
+            viewBox: '0 0 16 16',
+            width: 14,
+            height: 14,
+            fill: 'none',
+            stroke: 'currentColor',
+            strokeWidth: 1.4,
+            'aria-hidden': true,
+          },
+          h('circle', { cx: 8, cy: 8, r: 5.2, fill: 'currentColor', stroke: 'none' }),
+        ),
+        h('span', null, t('markUnread')),
+      )
+    }
+
+    // A row whose shell state is idle loses its status dot, so a completion the
+    // user marked unread needs a mark of its own in the same 16px seat.
+    function UnreadDot(props) {
+      useStore(store)
+      const sessionId = props?.sessionId
+      if (typeof sessionId !== 'string' || !forcedUnread.has(sessionId)) return null
+      const label = t('markUnread')
+      return h('span', {
+        className: 'dsh-run-monitor-unread-dot',
+        role: 'img',
+        'aria-label': label,
+        title: label,
+      })
     }
 
     function Launcher(props) {
@@ -1382,7 +1534,11 @@ window.__ModuleLoader__.load({
           }),
         ),
         Number(stats.pending) > 0
-          ? h('div', { className: 'dsh-run-monitor-stats__note' }, t('statsPending'))
+          ? h(
+              'div',
+              { className: 'dsh-run-monitor-stats__note' },
+              t('statsPending', { n: Number(stats.pending) || 0 }),
+            )
           : null,
         h(
           'div',
@@ -1483,6 +1639,7 @@ window.__ModuleLoader__.load({
                         onClick: () => {
                           if (!props.openSession(task.id)) return
                           if (task.state === 'completed') markSeen(task)
+                          clearForcedUnread(task.id)
                           close()
                         },
                       },
