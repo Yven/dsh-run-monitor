@@ -173,6 +173,7 @@ window.__ModuleLoader__.load({
       '.dsh-run-monitor-launcher:hover{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}',
       '.dsh-run-monitor-launcher.is-active{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}',
       '.dsh-run-monitor-launcher.is-rail{justify-content:center;padding:4px}',
+      '.dsh-run-monitor-launcher.is-probe{display:none}',
       '.dsh-run-monitor-launcher__icon{display:inline-flex;flex:none;color:inherit}',
       '.dsh-run-monitor-launcher__label{flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}',
       '.dsh-run-monitor-launcher__badges{display:flex;align-items:center;gap:3px;flex:none}',
@@ -251,12 +252,17 @@ window.__ModuleLoader__.load({
       '.dsh-run-monitor-footer{padding:6px 12px 8px;border-top:1px solid var(--dsw-alias-border-l1);font-size:11px;color:var(--dsw-alias-label-secondary);opacity:.68}',
       '.dsh-run-monitor-menu-item{display:flex;align-items:center;gap:6px;width:100%}',
       '.dsh-run-monitor-unread-dot{display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--dsw-alias-state-success-primary);box-shadow:0 0 0 1px color-mix(in srgb,var(--dsw-alias-state-success-primary) 20%,transparent)}',
-      '.dsh-run-monitor-bar-host{position:sticky;bottom:0;z-index:3;flex:none;display:flex;align-items:center;gap:4px;padding:5px 8px 6px;overflow:hidden;--rm-bg:var(--dsw-alias-bg-base);background-color:var(--rm-bg);background-image:linear-gradient(var(--rm-bg),var(--rm-bg)),linear-gradient(var(--rm-bg),var(--rm-bg)),linear-gradient(var(--rm-bg),var(--rm-bg)),linear-gradient(var(--rm-bg),var(--rm-bg)),linear-gradient(var(--rm-bg),var(--rm-bg)),linear-gradient(var(--rm-bg),var(--rm-bg)),linear-gradient(var(--rm-bg),var(--rm-bg));border-top:1px solid var(--dsw-alias-border-l1);box-shadow:0 -6px 10px -8px rgba(0,0,0,.45)}',
-      '.dsh-run-monitor-tabs{display:flex;align-items:center;gap:2px;min-width:0;height:22px;overflow:hidden}',
+      '.dsh-run-monitor-bar-host{position:relative;z-index:3;flex:none;width:100%;box-sizing:border-box;background-color:var(--dsw-specific-sidebar-fill);display:flex;flex-direction:column;gap:2px;padding:5px 5px 4px;overflow:hidden}',
+      '.dsh-run-monitor-tabs{display:flex;align-items:center;gap:3px;min-width:0;height:22px;overflow:hidden}',
+      '.dsh-run-monitor-bar__row{min-width:0}',
+      '.dsh-run-monitor-bar__row + .dsh-run-monitor-bar__row{margin-top:4px;padding-top:4px;border-top:1px solid var(--dsw-alias-border-l1)}',
+      '.dsh-run-monitor-bar-button{flex:none;display:inline-flex;align-items:center;justify-content:center;width:24px;height:22px;padding:0;border:0;border-radius:6px;color:var(--dsw-alias-label-secondary);cursor:pointer;background-color:var(--rm-bg);background-image:linear-gradient(var(--rm-bg),var(--rm-bg)),linear-gradient(var(--rm-bg),var(--rm-bg)),linear-gradient(var(--rm-bg),var(--rm-bg))}',
+      '.dsh-run-monitor-bar-button:hover{color:var(--dsw-alias-label-primary);box-shadow:inset 0 0 0 1px var(--dsw-alias-border-l1)}',
+      '.dsh-run-monitor-bar-button.is-active{--rm-bg:color-mix(in srgb,var(--dsw-alias-brand-primary) 26%,var(--dsw-alias-bg-base));color:var(--dsw-alias-brand-primary);box-shadow:none}',
       '.dsh-run-monitor-panel-host{flex:1 1 auto;min-height:0;overflow:auto;padding:2px 6px 12px;color:var(--dsw-alias-label-primary)}',
-      '.dsh-run-monitor-tab{flex:0 0 auto;height:22px;padding:0 7px;border:0;border-radius:6px;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;font-weight:500;cursor:pointer;white-space:nowrap;background-color:var(--rm-bg);background-image:linear-gradient(var(--rm-bg),var(--rm-bg)),linear-gradient(var(--rm-bg),var(--rm-bg)),linear-gradient(var(--rm-bg),var(--rm-bg)),linear-gradient(var(--rm-bg),var(--rm-bg)),linear-gradient(var(--rm-bg),var(--rm-bg)),linear-gradient(var(--rm-bg),var(--rm-bg)),linear-gradient(var(--rm-bg),var(--rm-bg))}',
+      '.dsh-run-monitor-tab{flex:0 0 auto;height:22px;padding:0 8px;border:0;border-radius:6px;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;font-weight:500;cursor:pointer;white-space:nowrap;background:transparent}',
       '.dsh-run-monitor-tab:hover{color:var(--dsw-alias-label-primary);box-shadow:inset 0 0 0 1px var(--dsw-alias-border-l1)}',
-      '.dsh-run-monitor-tab.is-on{--rm-bg:color-mix(in srgb,var(--dsw-alias-brand-primary) 26%,var(--dsw-alias-bg-base));color:var(--dsw-alias-brand-primary);box-shadow:none}',
+      '.dsh-run-monitor-tab.is-on{background-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 18%,transparent);color:var(--dsw-alias-brand-primary);box-shadow:none}',
       '.dsh-run-monitor-tab__count{margin-left:4px;font-variant-numeric:tabular-nums;opacity:.85}',
       '.dsh-run-monitor-tab-panel{display:flex;flex-direction:column;gap:2px}',
       '.dsh-run-monitor-error{padding:6px 10px;font-size:11.5px;color:var(--dsw-alias-state-error-primary)}',
@@ -743,6 +749,8 @@ window.__ModuleLoader__.load({
     let stream = null
     let streamTimer = null
     let launcherElement = null
+    /** Hidden copy of the entry inside the shell's footer row; used only to find that column. */
+    let probeElement = null
     let panelElement = null
     let openTarget = null
     let lastInteraction = Date.now()
@@ -1178,6 +1186,22 @@ window.__ModuleLoader__.load({
       return null
     }
 
+    /** Ancestor column that holds the sidebar footer rows (our launcher lives in it). */
+    function footerColumn() {
+      const anchor = probeElement !== null ? probeElement : launcherElement
+      if (anchor === null || anchor.parentElement === null) return null
+      let node = anchor
+      for (let depth = 0; depth < 4 && node.parentElement !== null; depth += 1) {
+        const parent = node.parentElement
+        const style = window.getComputedStyle(parent)
+        const column = style.display === 'flex' &&
+          (style.flexDirection === 'column' || style.flexDirection === 'column-reverse')
+        if (column && parent.getBoundingClientRect().width > 120) return parent
+        node = parent
+      }
+      return null
+    }
+
     function WorkspaceTabs(props) {
       const state = useStore(store)
       const [tab, setTab] = React.useState(loadTab)
@@ -1196,6 +1220,8 @@ window.__ModuleLoader__.load({
           const root = document.querySelector('.bw-root')
           const tree = root === null ? null : root.querySelector('.bw-tree')
           if (root === null || tree === null) return false
+          const footer = footerColumn()
+          if (footer === null) return false
           if (barHost === null) {
             barHost = document.createElement('div')
             barHost.className = 'dsh-run-monitor-bar-host'
@@ -1205,11 +1231,10 @@ window.__ModuleLoader__.load({
             panelHost.className = 'dsh-run-monitor-panel-host'
             panelHost.style.display = 'none'
           }
-          // 挂在 .bw-root 上：它自身不滚动（overflow:visible），sticky 才会相对侧栏
-          // 真正的滚动容器（.wtg9ga_scrollArea）贴底；挂进 .bw-tree 反而会被
-          // 那个不滚动的 overflow:auto 当成 scrollport，sticky 就失效了。
           if (panelHost.parentElement !== root) root.insertBefore(panelHost, tree.nextSibling)
-          if (barHost.parentElement !== root) root.appendChild(barHost)
+          // 筛选行挂进页脚区域（页脚那一列的顶部），与运行监控入口同区但各自一行。
+          if (barHost.parentElement !== footer) footer.insertBefore(barHost, footer.firstChild)
+          barHost.style.order = '-1'
           if (placed !== barHost) {
             placed = barHost
             setHosts({ bar: barHost, panel: panelHost })
@@ -1256,10 +1281,9 @@ window.__ModuleLoader__.load({
         { id: 'awaiting', label: t('tabAwaiting'), count: counts.awaiting },
         { id: 'running', label: t('tabRunning'), count: counts.running },
       ]
-      const strip = h(
-        'div',
-        { key: 'tabs', className: 'dsh-run-monitor-tabs', role: 'tablist' },
-        tabs.map((item) =>
+      const stripChildren = []
+      for (const item of tabs) {
+        stripChildren.push(
           h(
             'button',
             {
@@ -1277,9 +1301,20 @@ window.__ModuleLoader__.load({
             item.label,
             item.count > 0 ? h('span', { className: 'dsh-run-monitor-tab__count' }, String(item.count)) : null,
           ),
-        ),
+        )
+      }
+      const strip = h(
+        'div',
+        { key: 'tabs', className: 'dsh-run-monitor-tabs', role: 'tablist' },
+        stripChildren,
       )
-      const portals = [ReactDOM.createPortal(strip, hosts.bar)]
+      const bar = h(
+        'div',
+        { key: 'bar', className: 'dsh-run-monitor-bar' },
+        h('div', { key: 'filters', className: 'dsh-run-monitor-bar__row' }, strip),
+        h('div', { key: 'entry', className: 'dsh-run-monitor-bar__row' }, renderLauncher(state, true, false)),
+      )
+      const portals = [ReactDOM.createPortal(bar, hosts.bar)]
       const tabState = stateOfTab(tab)
       if (tabState !== null) {
         const group = GROUPS.find((entry) => entry.state === tabState)
@@ -1362,7 +1397,7 @@ window.__ModuleLoader__.load({
       // projection provider settles, and reading it there took the whole
       // sidebar down. Bubbles fall back to the click history instead.
       try {
-        return renderLauncher(state, wide)
+        return renderLauncher(state, wide, wide)
       } catch (error) {
         console.error('[run-monitor] launcher render failed:', error)
         return h(
@@ -1378,7 +1413,7 @@ window.__ModuleLoader__.load({
       }
     }
 
-    function renderLauncher(state, wide) {
+    function renderLauncher(state, wide, isProbe) {
       // Counts are published by the popover (the only place that can read the
       // status projection), so the bubbles always agree with the sections.
       const counts = state.counts || countsOf(state.tasks, null)
@@ -1417,9 +1452,15 @@ window.__ModuleLoader__.load({
         {
           type: 'button',
           className:
-            'dsh-run-monitor-launcher' + (wide ? '' : ' is-rail') + (state.open ? ' is-active' : ''),
+            'dsh-run-monitor-launcher' +
+            (wide ? '' : ' is-rail') +
+            (isProbe === true ? ' is-probe' : '') +
+            (state.open ? ' is-active' : ''),
           ref: (element) => {
-            launcherElement = element
+            if (element === null) return
+            // 探针只用来定位页脚列（本身隐藏），可见的那一行才是浮窗锚点。
+            if (isProbe === true) probeElement = element
+            else launcherElement = element
           },
           'aria-label': label,
           'aria-haspopup': 'dialog',
