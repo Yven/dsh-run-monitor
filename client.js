@@ -88,9 +88,10 @@ window.__ModuleLoader__.load({
         hoursAgo: '{n} 小时前',
         daysAgo: '{n} 天前',
         dir: '目录',
-        tabWorkspace: '工作区',
+        tabWorkspace: '全部',
         tabUnread: '未读',
         tabAwaiting: '待回复',
+        tabRunning: '执行中',
         emptyUnread: '没有未读的已完成任务',
         emptyAwaiting: '没有等待回复的任务',
         stats: '统计',
@@ -142,9 +143,10 @@ window.__ModuleLoader__.load({
         hoursAgo: '{n} h ago',
         daysAgo: '{n} d ago',
         dir: 'Directory',
-        tabWorkspace: 'Workspaces',
+        tabWorkspace: 'All',
         tabUnread: 'Unread',
         tabAwaiting: 'Awaiting',
+        tabRunning: 'Running',
         emptyUnread: 'No unread finished task',
         emptyAwaiting: 'No task is waiting for a reply',
         stats: 'Stats',
@@ -249,18 +251,14 @@ window.__ModuleLoader__.load({
       '.dsh-run-monitor-footer{padding:6px 12px 8px;border-top:1px solid var(--dsw-alias-border-l1);font-size:11px;color:var(--dsw-alias-label-secondary);opacity:.68}',
       '.dsh-run-monitor-menu-item{display:flex;align-items:center;gap:6px;width:100%}',
       '.dsh-run-monitor-unread-dot{display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--dsw-alias-state-success-primary);box-shadow:0 0 0 1px color-mix(in srgb,var(--dsw-alias-state-success-primary) 20%,transparent)}',
-      '.dsh-run-monitor-tabs{position:fixed;z-index:57;display:flex;align-items:center;gap:2px;height:36px;box-sizing:border-box;padding:0 8px;pointer-events:auto;background:var(--dsw-specific-sidebar-fill,var(--dsw-alias-bg-base));border-bottom:1px solid var(--dsw-alias-border-l1)}',
-      '.dsh-run-monitor-tabs.is-inline{height:24px;padding:0;gap:2px;background:transparent;border-bottom:none;overflow:hidden}',
-      '.dsh-run-monitor-strip-host{flex:1;min-width:0;display:flex;align-items:center;gap:2px;height:20px;overflow:hidden}',
-      '.dsh-run-monitor-tabs.is-flow{position:static;left:auto;top:auto;width:auto;height:20px;padding:0;gap:2px;background:transparent;border:none;overflow:hidden}',
-      '.dsh-run-monitor-tabs.is-flow .dsh-run-monitor-tab{height:20px;padding:0 5px}',
-      '.dsh-run-monitor-panel-host{flex:1;min-height:0;overflow:auto;padding:2px 6px 12px;color:var(--dsw-alias-label-primary)}',
-      '.dsh-run-monitor-tab-panel.is-flow{position:static;left:auto;top:auto;width:auto;height:auto;padding:0;background:transparent;overflow:visible}',
-      '.dsh-run-monitor-tab{flex:0 0 auto;height:22px;padding:0 6px;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;font-weight:500;cursor:pointer;white-space:nowrap}',
-      '.dsh-run-monitor-tab:hover{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}',
-      '.dsh-run-monitor-tab.is-on{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-brand-primary)}',
+      '.dsh-run-monitor-bar-host{position:sticky;bottom:0;z-index:3;flex:none;display:flex;align-items:center;gap:4px;padding:5px 8px 6px;overflow:hidden;--rm-bg:var(--dsw-alias-bg-base);background-color:var(--rm-bg);background-image:linear-gradient(var(--rm-bg),var(--rm-bg)),linear-gradient(var(--rm-bg),var(--rm-bg)),linear-gradient(var(--rm-bg),var(--rm-bg)),linear-gradient(var(--rm-bg),var(--rm-bg)),linear-gradient(var(--rm-bg),var(--rm-bg)),linear-gradient(var(--rm-bg),var(--rm-bg)),linear-gradient(var(--rm-bg),var(--rm-bg));border-top:1px solid var(--dsw-alias-border-l1);box-shadow:0 -6px 10px -8px rgba(0,0,0,.45)}',
+      '.dsh-run-monitor-tabs{display:flex;align-items:center;gap:2px;min-width:0;height:22px;overflow:hidden}',
+      '.dsh-run-monitor-panel-host{flex:1 1 auto;min-height:0;overflow:auto;padding:2px 6px 12px;color:var(--dsw-alias-label-primary)}',
+      '.dsh-run-monitor-tab{flex:0 0 auto;height:22px;padding:0 7px;border:0;border-radius:6px;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;font-weight:500;cursor:pointer;white-space:nowrap;background-color:var(--rm-bg);background-image:linear-gradient(var(--rm-bg),var(--rm-bg)),linear-gradient(var(--rm-bg),var(--rm-bg)),linear-gradient(var(--rm-bg),var(--rm-bg)),linear-gradient(var(--rm-bg),var(--rm-bg)),linear-gradient(var(--rm-bg),var(--rm-bg)),linear-gradient(var(--rm-bg),var(--rm-bg)),linear-gradient(var(--rm-bg),var(--rm-bg))}',
+      '.dsh-run-monitor-tab:hover{color:var(--dsw-alias-label-primary);box-shadow:inset 0 0 0 1px var(--dsw-alias-border-l1)}',
+      '.dsh-run-monitor-tab.is-on{--rm-bg:color-mix(in srgb,var(--dsw-alias-brand-primary) 26%,var(--dsw-alias-bg-base));color:var(--dsw-alias-brand-primary);box-shadow:none}',
       '.dsh-run-monitor-tab__count{margin-left:4px;font-variant-numeric:tabular-nums;opacity:.85}',
-      '.dsh-run-monitor-tab-panel{position:fixed;z-index:56;overflow:auto;box-sizing:border-box;padding:2px 6px 12px;pointer-events:auto;background:var(--dsw-specific-sidebar-fill,var(--dsw-alias-bg-base))}',
+      '.dsh-run-monitor-tab-panel{display:flex;flex-direction:column;gap:2px}',
       '.dsh-run-monitor-error{padding:6px 10px;font-size:11.5px;color:var(--dsw-alias-state-error-primary)}',
       '.dsh-run-monitor-error button{margin-left:6px;border:0;background:transparent;color:inherit;font:inherit;text-decoration:underline;cursor:pointer}',
       '.dsh-run-monitor-notices{position:fixed;z-index:70;display:flex;flex-direction:column-reverse;gap:10px;pointer-events:none}',
@@ -1168,46 +1166,53 @@ window.__ModuleLoader__.load({
     }
 
     /**
-     * Tabs over the sidebar's workspace browser. That browser is a single slot
-     * occupant we must not replace, so the strip is measured onto its root, the
-     * root is pushed down by the strip height, and the filtered tabs cover the
-     * tree with their own list while active.
+     * Filters for the sidebar's workspace browser, pinned as the last row of
+     * that browser (the browser itself is a single slot occupant we must not
+     * replace). Selecting a filter hides the tree and shows our own list in the
+     * row above the bar.
      */
+    function stateOfTab(tab) {
+      if (tab === 'unread') return 'completed'
+      if (tab === 'awaiting') return 'awaiting'
+      if (tab === 'running') return 'running'
+      return null
+    }
+
     function WorkspaceTabs(props) {
       const state = useStore(store)
       const [tab, setTab] = React.useState(loadTab)
-      const [rect, setRect] = React.useState(null)
-      const [headerRect, setHeaderRect] = React.useState(null)
       const [hosts, setHosts] = React.useState(null)
 
       React.useEffect(() => {
-        if (ReactDOM === null || typeof ReactDOM.createPortal !== 'function') return undefined
-        let stripHost = null
+        if (ReactDOM === null || typeof ReactDOM.createPortal !== 'function') {
+          console.error('[run-monitor] workspace tabs need ReactDOM.createPortal')
+          return undefined
+        }
+        let barHost = null
         let panelHost = null
-        let title = null
         let placed = null
+        // 筛选项固定在侧栏工作区底部：作为 .bw-root 的最后一个子节点，不随列表滚动。
         const place = () => {
-          const header = document.querySelector('.bw-header')
           const root = document.querySelector('.bw-root')
           const tree = root === null ? null : root.querySelector('.bw-tree')
-          if (header === null || root === null || tree === null) return false
-          if (stripHost === null) {
-            stripHost = document.createElement('div')
-            stripHost.className = 'dsh-run-monitor-strip-host'
+          if (root === null || tree === null) return false
+          if (barHost === null) {
+            barHost = document.createElement('div')
+            barHost.className = 'dsh-run-monitor-bar-host'
           }
           if (panelHost === null) {
             panelHost = document.createElement('div')
             panelHost.className = 'dsh-run-monitor-panel-host'
             panelHost.style.display = 'none'
           }
-          if (stripHost.parentElement !== header) header.insertBefore(stripHost, header.firstChild)
+          // 挂在 .bw-root 上：它自身不滚动（overflow:visible），sticky 才会相对侧栏
+          // 真正的滚动容器（.wtg9ga_scrollArea）贴底；挂进 .bw-tree 反而会被
+          // 那个不滚动的 overflow:auto 当成 scrollport，sticky 就失效了。
           if (panelHost.parentElement !== root) root.insertBefore(panelHost, tree.nextSibling)
-          if (title !== null) title.style.display = ''
-          title = header.querySelector('.bw-header-title')
-          if (title !== null) title.style.display = 'none'
-          if (placed !== stripHost) {
-            placed = stripHost
-            setHosts({ strip: stripHost, panel: panelHost })
+          if (barHost.parentElement !== root) root.appendChild(barHost)
+          if (placed !== barHost) {
+            placed = barHost
+            setHosts({ bar: barHost, panel: panelHost })
           }
           return true
         }
@@ -1217,16 +1222,15 @@ window.__ModuleLoader__.load({
             if (place()) window.clearInterval(retry)
           }, 500)
         }
-        // 工作区浏览器会重渲染自己的头部，容器被移除时补回去，portal 才有落点。
+        // 工作区浏览器重渲染时容器会被移除，补回原位，portal 才有落点。
         const keep = window.setInterval(() => {
-          if (stripHost !== null && !stripHost.isConnected) place()
+          if (barHost !== null && (!barHost.isConnected || barHost.parentElement === null)) place()
         }, 1000)
         return () => {
           window.clearInterval(retry)
           window.clearInterval(keep)
-          if (stripHost !== null && stripHost.parentElement !== null) stripHost.parentElement.removeChild(stripHost)
+          if (barHost !== null && barHost.parentElement !== null) barHost.parentElement.removeChild(barHost)
           if (panelHost !== null && panelHost.parentElement !== null) panelHost.parentElement.removeChild(panelHost)
-          if (title !== null) title.style.display = ''
           setHosts(null)
         }
       }, [])
@@ -1234,139 +1238,27 @@ window.__ModuleLoader__.load({
       React.useEffect(() => {
         if (hosts === null) return undefined
         const tree = document.querySelector('.bw-tree')
-        if (tree !== null) tree.style.display = tab === 'workspace' ? '' : 'none'
+        if (tree === null) return undefined
+        tree.style.display = tab === 'workspace' ? '' : 'none'
         hosts.panel.style.display = tab === 'workspace' ? 'none' : ''
         return undefined
       }, [hosts, tab])
-
-      React.useEffect(() => {
-        if (ReactDOM !== null && typeof ReactDOM.createPortal === 'function') return undefined
-        let detach = null
-        let attachedTo = null
-        const browserRoot = () => {
-          let best = null
-          let bestWidth = 0
-          for (const node of document.querySelectorAll('.bw-root')) {
-            const box = node.getBoundingClientRect()
-            if (box.width > bestWidth) {
-              best = node
-              bestWidth = box.width
-            }
-          }
-          return best
-        }
-        const scrollViewport = (node) => {
-          let current = node
-          while (current !== null && current !== document.body) {
-            const overflow = window.getComputedStyle(current).overflowY
-            if (overflow === 'auto' || overflow === 'scroll') return current
-            current = current.parentElement
-          }
-          return node
-        }
-        const attach = () => {
-          const target = browserRoot()
-          if (target === null) return false
-          if (target.dataset.runMonitorTabs === 'on') delete target.dataset.runMonitorTabs
-          if (target === attachedTo) return true
-          target.classList.add('dsh-run-monitor-tabs-on')
-          attachedTo = target
-          const viewport = target.querySelector('.bw-tree') || scrollViewport(target)
-          const headerTitle = document.querySelector('.bw-header-title')
-          if (headerTitle !== null) headerTitle.style.visibility = 'hidden'
-          let frame = 0
-          const measure = () => {
-            frame = 0
-            if (!target.isConnected) return
-            const box = viewport.getBoundingClientRect()
-            setRect((previous) =>
-              previous !== null &&
-              Math.abs(previous.left - box.left) < 0.5 &&
-              Math.abs(previous.top - box.top) < 0.5 &&
-              Math.abs(previous.width - box.width) < 0.5 &&
-              Math.abs(previous.height - box.height) < 0.5
-                ? previous
-                : { left: box.left, top: box.top, width: box.width, height: box.height },
-            )
-            if (headerTitle === null) return
-            const titleBox = headerTitle.getBoundingClientRect()
-            setHeaderRect((previous) =>
-              previous !== null &&
-              Math.abs(previous.left - titleBox.left) < 0.5 &&
-              Math.abs(previous.top - titleBox.top) < 0.5 &&
-              Math.abs(previous.width - titleBox.width) < 0.5
-                ? previous
-                : { left: titleBox.left, top: titleBox.top, width: titleBox.width },
-            )
-          }
-          const schedule = () => {
-            if (frame === 0) frame = window.requestAnimationFrame(measure)
-          }
-          measure()
-          const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(schedule) : null
-          if (observer !== null) observer.observe(viewport)
-          window.addEventListener('resize', schedule)
-          window.addEventListener('scroll', schedule, true)
-          const timer = window.setInterval(schedule, 3000)
-          detach = () => {
-            if (frame !== 0) window.cancelAnimationFrame(frame)
-            if (observer !== null) observer.disconnect()
-            window.removeEventListener('resize', schedule)
-            window.removeEventListener('scroll', schedule, true)
-            window.clearInterval(timer)
-            target.classList.remove('dsh-run-monitor-tabs-on')
-            if (headerTitle !== null) headerTitle.style.visibility = ''
-            if (attachedTo === target) attachedTo = null
-          }
-          return true
-        }
-        let retry = 0
-        if (!attach()) {
-          retry = window.setInterval(() => {
-            if (attach()) window.clearInterval(retry)
-          }, 500)
-        }
-        return () => {
-          window.clearInterval(retry)
-          if (detach !== null) detach()
-        }
-      }, [])
 
       const statusMap =
         typeof props.useSessionStatus === 'function' ? props.useSessionStatus((value) => value) : null
       const counts = countsOf(state.tasks, statusMap)
       const completedUnread = (task) => isUnreadCompletion(task, statusMap, seen)
 
-      React.useEffect(() => {
-        if (rect === null) return undefined
-        const tree = document.querySelector('.bw-tree')
-        if (tree === null) return undefined
-        // 未读/待回复用面板替代工作区列表，藏起树避免两套列表同时出现；
-        // 头部（新建分组/视图/搜索按钮）保持可用。
-        tree.style.visibility = tab === 'workspace' ? '' : 'hidden'
-        return () => {
-          tree.style.visibility = ''
-        }
-      }, [tab, rect])
-
-      if (hosts === null && (rect === null || rect.width < 160)) return null
-      const bar = headerRect !== null ? headerRect : { left: (rect === null ? 0 : rect.left) + 8, top: (rect === null ? 0 : rect.top) + 6, width: (rect === null ? 0 : rect.width) - 16 }
+      if (hosts === null) return null
       const tabs = [
         { id: 'workspace', label: t('tabWorkspace'), count: 0 },
         { id: 'unread', label: t('tabUnread'), count: counts.completed },
         { id: 'awaiting', label: t('tabAwaiting'), count: counts.awaiting },
+        { id: 'running', label: t('tabRunning'), count: counts.running },
       ]
       const strip = h(
         'div',
-        {
-          key: 'tabs',
-          className:
-            hosts !== null
-              ? 'dsh-run-monitor-tabs is-flow'
-              : 'dsh-run-monitor-tabs' + (headerRect !== null ? ' is-inline' : ''),
-          role: 'tablist',
-          style: hosts !== null ? undefined : { left: bar.left - 2, top: bar.top - 2, width: bar.width + 4 },
-        },
+        { key: 'tabs', className: 'dsh-run-monitor-tabs', role: 'tablist' },
         tabs.map((item) =>
           h(
             'button',
@@ -1387,36 +1279,21 @@ window.__ModuleLoader__.load({
           ),
         ),
       )
-      if (hosts === null) {
-        if (tab === 'workspace') return strip
-        const group = GROUPS.find((entry) => entry.state === (tab === 'unread' ? 'completed' : 'awaiting'))
-        return [
-          strip,
-          h(
-            'div',
-            {
-              key: 'panel',
-              className: 'dsh-run-monitor-tab-panel',
-              role: 'tabpanel',
-              style: {
-                left: rect.left,
-                top: rect.top,
-                width: rect.width,
-                height: Math.max(0, rect.height),
-              },
-            },
-            sectionOf(group, state.tasks, { openSession: props.openSession, deferSeen: true }, completedUnread, {}, () => {}),
+      const portals = [ReactDOM.createPortal(strip, hosts.bar)]
+      const tabState = stateOfTab(tab)
+      if (tabState !== null) {
+        const group = GROUPS.find((entry) => entry.state === tabState)
+        portals.push(
+          ReactDOM.createPortal(
+            h(
+              'div',
+              { key: 'panel', className: 'dsh-run-monitor-tab-panel', role: 'tabpanel' },
+              sectionOf(group, state.tasks, { openSession: props.openSession, deferSeen: true }, completedUnread, {}, () => {}),
+            ),
+            hosts.panel,
           ),
-        ]
+        )
       }
-      const group = GROUPS.find((entry) => entry.state === (tab === 'unread' ? 'completed' : 'awaiting'))
-      const portalPanel = h(
-        'div',
-        { key: 'panel', className: 'dsh-run-monitor-tab-panel is-flow', role: 'tabpanel' },
-        sectionOf(group, state.tasks, { openSession: props.openSession, deferSeen: true }, completedUnread, {}, () => {}),
-      )
-      const portals = [ReactDOM.createPortal(strip, hosts.strip)]
-      if (tab !== 'workspace') portals.push(ReactDOM.createPortal(portalPanel, hosts.panel))
       return portals
     }
 
