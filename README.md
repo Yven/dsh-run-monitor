@@ -68,19 +68,29 @@ DSH Web 界面插件。在左侧栏底部加一个「运行监控」入口，点
 
 ## 安装
 
-直接从 GitHub 安装（源码即产物，不需要编译，也没有第三方依赖）：
+已发布到 npm：[`dsh-run-monitor`](https://www.npmjs.com/package/dsh-run-monitor)。源码即产物，不需要编译，也没有第三方依赖。
+
+```bash
+# 从 npm 安装最新版
+dsh plugin --profile desktop add dsh-run-monitor
+
+# 或锁定到指定版本
+dsh plugin --profile desktop add dsh-run-monitor@0.3.47
+```
+
+也可以直接从 GitHub 安装（适合想跟 `main` 或某个 commit 的情况）：
 
 ```bash
 # 安装默认分支
 dsh plugin --profile desktop add github:Yven/dsh-run-monitor
 
-# 或显式指定分支 / tag / commit 来锁定版本（例如某次 commit）
-dsh plugin --profile desktop add github:Yven/dsh-run-monitor#main
+# 或显式指定分支 / tag / commit 来锁定版本
+dsh plugin --profile desktop add github:Yven/dsh-run-monitor#v0.3.47
 ```
 
 `dsh plugin` 会把包转发给 profile 目录里的 pnpm 安装，成功后把 `dsh-run-monitor` 登记进 profile 的 `dsh.profile.bundles`——正是这一步让插件真正生效。装完刷新页面即可。
 
-**升级**：把 `#` 后面换成新的 tag / commit 再执行一次即可替换；仓库一旦打了 release tag，就可以用 `#v0.2.14` 这种写法锁版本。客户端 bundle 按版本号拉取，所以版本号没变时浏览器会继续用缓存。
+**升级**：把版本号换成新版本（npm 方式）或把 `#` 后面换成新的 tag / commit（GitHub 方式）再执行一次即可替换。客户端 bundle 按版本号拉取，所以版本号没变时浏览器会继续用缓存。
 
 **本地开发**：也可以直接从工作目录安装，改完先移除再装同一目录：
 
