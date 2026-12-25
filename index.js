@@ -19,8 +19,8 @@ const TAIL_EVENTS = 400
 const HEAD_EVENTS = 400
 const EDGE_SCAN_LIMIT = 8000
 const MAX_TASKS = 200
-/** Sessions the browser explicitly pushed back to unread (per request). */
-const PINNED_LIMIT = 20
+/** Sessions the browser explicitly pinned (unread markers + followed watchlist), per request. */
+const PINNED_LIMIT = 80
 /** Heat-map columns: the last 13 whole weeks, Monday-first. */
 const STATS_WEEKS = 13
 /** Completion days are bucketed by the user's local date, not UTC. */

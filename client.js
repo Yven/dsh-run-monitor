@@ -36,6 +36,10 @@ window.__ModuleLoader__.load({
     /** Sessions pushed back to "unread" from the sidebar's right-click menu. */
     const FORCED_KEY = 'dsh-run-monitor:forced-unread'
     const FORCED_LIMIT = 20
+    /** 关注的会话（监控中的“关注中”分组），持久化到 localStorage。 */
+    const FOLLOW_KEY = 'dsh-run-monitor:followed'
+    const FOLLOW_LIMIT = 60
+    const STAR_PATH = 'M8 1.9l1.85 3.85 4.25.55-3.1 2.95.8 4.25L8 11.45l-3.8 2.05.8-4.25L1.9 6.3l4.25-.55z'
     const TAB_KEY = 'dsh-run-monitor:workspace-tab'
     const NOTIFY_KEY = 'dsh-run-monitor:notify'
     const NOTICE_MS = 3000
@@ -47,6 +51,13 @@ window.__ModuleLoader__.load({
     const AWAY_MS = 30000
     /** Sidebar bubble order: most urgent state first. */
     const BADGE_STATES = ['awaiting', 'running', 'completed']
+    /** 监控中面板的分组顺序：关注中 → 待回复 → 未读（已完成未读）→ 执行中。 */
+    const MONITOR_GROUPS = [
+      { state: 'followed', labelKey: 'followed', emptyKey: 'noFollowed' },
+      { state: 'awaiting', labelKey: 'awaiting', emptyKey: 'noAwaiting' },
+      { state: 'completed', labelKey: 'tabUnread', emptyKey: 'noCompleted' },
+      { state: 'running', labelKey: 'running', emptyKey: 'noRunning' },
+    ]
     const STATS_ENDPOINT = 'run-monitor/api/stats'
     /** While the statistics view is open, re-read the growing cache. */
     const STATS_POLL_MS = 2500
@@ -66,6 +77,10 @@ window.__ModuleLoader__.load({
         noAwaiting: '没有等待回复的任务',
         noCompleted: '没有未读的已完成任务',
         markUnread: '标为未读',
+        follow: '关注此会话',
+        unfollow: '取消关注此会话',
+        followed: '关注中',
+        noFollowed: '没有关注的会话',
         childRunning: '子任务运行中',
         loading: '加载中…',
         error: '读取任务列表失败：{error}',
@@ -89,6 +104,7 @@ window.__ModuleLoader__.load({
         daysAgo: '{n} 天前',
         dir: '目录',
         tabWorkspace: '全部',
+        tabMonitor: '监控中',
         tabUnread: '未读',
         tabAwaiting: '待回复',
         tabRunning: '执行中',
@@ -121,6 +137,10 @@ window.__ModuleLoader__.load({
         noAwaiting: 'No task is waiting for a reply',
         noCompleted: 'No unread finished task',
         markUnread: 'Mark as unread',
+        follow: 'Follow this session',
+        unfollow: 'Unfollow this session',
+        followed: 'Following',
+        noFollowed: 'No followed session',
         childRunning: 'Child task running',
         loading: 'Loading…',
         error: 'Could not read the task list: {error}',
@@ -144,6 +164,7 @@ window.__ModuleLoader__.load({
         daysAgo: '{n} d ago',
         dir: 'Directory',
         tabWorkspace: 'All',
+        tabMonitor: 'Monitoring',
         tabUnread: 'Unread',
         tabAwaiting: 'Awaiting',
         tabRunning: 'Running',
@@ -203,7 +224,8 @@ window.__ModuleLoader__.load({
       '.dsh-run-monitor-section{margin:0 0 8px;border:1px solid var(--dsw-alias-border-l1);border-radius:10px;background:color-mix(in srgb,var(--dsw-alias-bg-layer-2) 55%,transparent);overflow:hidden}',
       '.dsh-run-monitor-section[data-state="awaiting"]{border-color:color-mix(in srgb,var(--dsw-alias-state-error-primary) 42%,var(--dsw-alias-border-l1));box-shadow:inset 3px 0 0 var(--dsw-alias-state-error-primary)}',
       '.dsh-run-monitor-section[data-state="running"]{box-shadow:inset 3px 0 0 color-mix(in srgb,var(--dsw-alias-state-warn-primary) 60%,transparent)}',
-      '.dsh-run-monitor-section__head{display:flex;align-items:center;gap:7px;width:100%;padding:7px 10px;border:0;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:11.5px;line-height:16px;text-align:left;cursor:pointer}',
+      '.dsh-run-monitor-section[data-state="followed"]{box-shadow:inset 3px 0 0 color-mix(in srgb,var(--dsw-alias-state-warn-primary) 60%,transparent)}',
+      '.dsh-run-monitor-section__head{display:flex;align-items:center;gap:7px;width:100%;box-sizing:border-box;padding:7px 10px;border:0;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:11.5px;line-height:16px;text-align:left;cursor:pointer}',
       '.dsh-run-monitor-section.is-open .dsh-run-monitor-section__head{border-bottom:1px solid var(--dsw-alias-border-l1)}',
       '.dsh-run-monitor-section__head:hover{background:var(--dsw-alias-bg-layer-2)}',
       '.dsh-run-monitor-section__label{font-weight:600;letter-spacing:.02em;color:var(--dsw-alias-label-primary)}',
@@ -213,9 +235,15 @@ window.__ModuleLoader__.load({
       '.dsh-run-monitor-section[data-state="awaiting"] .dsh-run-monitor-section__dot{background:var(--dsw-alias-state-error-primary)}',
       '.dsh-run-monitor-section[data-state="completed"] .dsh-run-monitor-section__dot{background:var(--dsw-alias-brand-primary)}',
       '.dsh-run-monitor-section[data-state="running"] .dsh-run-monitor-section__dot{background:var(--dsw-alias-state-warn-primary)}',
+      '.dsh-run-monitor-section[data-state="followed"] .dsh-run-monitor-section__dot{background:var(--dsw-alias-state-warn-primary)}',
       '.dsh-run-monitor-section__count{margin-left:auto;min-width:18px;padding:1px 6px;border-radius:999px;background:var(--dsw-alias-bg-layer-1);font-size:10.5px;font-variant-numeric:tabular-nums;text-align:center}',
       // Rows live inside their card, so ownership is structural rather than indentation.
       '.dsh-run-monitor-section ul{margin:0;padding:4px 6px 6px;list-style:none}',
+      '.dsh-run-monitor-item{display:flex;align-items:center;gap:2px}',
+      '.dsh-run-monitor-item .dsh-run-monitor-row{flex:1 1 auto;width:auto;min-width:0}',
+      '.dsh-run-monitor-star{flex:none;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;margin-right:2px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer}',
+      '.dsh-run-monitor-star:hover{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}',
+      '.dsh-run-monitor-star.is-followed{color:var(--dsw-alias-state-warn-primary)}',
       '.dsh-run-monitor-divider{height:1px;margin:10px 2px 12px;background:var(--dsw-alias-border-l1)}',
       '.dsh-run-monitor-row{display:flex;align-items:center;gap:6px;width:100%;padding:7px 9px;border:0;border-radius:7px;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;text-align:left;cursor:pointer;min-width:0}',
       '.dsh-run-monitor-row:hover{background:var(--dsw-alias-bg-layer-2)}',
@@ -226,6 +254,9 @@ window.__ModuleLoader__.load({
       '.dsh-run-monitor-row__title{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px;line-height:1.45;color:var(--dsw-alias-label-primary)}',
       '.dsh-run-monitor-row__sub{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;line-height:1.4;color:var(--dsw-alias-label-secondary)}',
       '.dsh-run-monitor-empty{padding:8px 10px 10px;font-size:11.5px;color:var(--dsw-alias-label-secondary)}',
+      '.dsh-run-monitor-section.is-empty{margin-bottom:4px}',
+      '.dsh-run-monitor-section.is-empty .dsh-run-monitor-section__head{border-bottom:0;padding:5px 10px;cursor:default}',
+      '.dsh-run-monitor-section.is-empty .dsh-run-monitor-section__head:hover{background:transparent}',
       // Statistics view: a GitHub-style calendar, one column per week.
       '.dsh-run-monitor-stats{margin:0 0 8px;padding:10px 10px 9px;border:1px solid var(--dsw-alias-border-l1);border-radius:10px;background:color-mix(in srgb,var(--dsw-alias-bg-layer-2) 55%,transparent)}',
       '.dsh-run-monitor-stats__head{display:flex;align-items:baseline;gap:6px;margin:0 0 8px;font-size:11px;color:var(--dsw-alias-label-secondary)}',
@@ -283,9 +314,13 @@ window.__ModuleLoader__.load({
       '.dsh-run-monitor-notice__sub{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11.5px;line-height:1.45;color:var(--dsw-alias-label-secondary)}',
       '.dsh-run-monitor-notice__close{flex:none;width:22px;height:22px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;line-height:20px;cursor:pointer}',
       '.dsh-run-monitor-notice__close:hover{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}',
+      // 监控中视图：藏起工作区树（类选择器，重渲染也不会被冲掉），面板占满同区域。
+      '.bw-root.dsh-run-monitor-filtering > .bw-tree{display:none !important}',
+      '.bw-root.dsh-run-monitor-filtering > .dsh-run-monitor-panel-host{display:block !important}',
     ].join('')
 
     const GROUPS = [
+      { state: 'followed', labelKey: 'followed', emptyKey: 'noFollowed' },
       { state: 'awaiting', labelKey: 'awaiting', emptyKey: 'noAwaiting' },
       { state: 'running', labelKey: 'running', emptyKey: 'noRunning' },
       // Finished work sits last, behind its own divider: it is a log, not a
@@ -360,7 +395,8 @@ window.__ModuleLoader__.load({
     function loadTab() {
       try {
         const value = window.localStorage.getItem(TAB_KEY)
-        return value === 'unread' || value === 'awaiting' ? value : 'workspace'
+        if (value === 'monitor' || value === 'unread' || value === 'awaiting' || value === 'running') return 'monitor'
+        return 'workspace'
       } catch {
         return 'workspace'
       }
@@ -407,6 +443,37 @@ window.__ModuleLoader__.load({
       store.set({})
     }
 
+    /** 关注的会话（监控中“关注中”分组的来源），与标为未读一样持久化。 */
+    const followed = loadFollowed()
+
+    function loadFollowed() {
+      try {
+        const raw = window.localStorage.getItem(FOLLOW_KEY)
+        const parsed = raw ? JSON.parse(raw) : []
+        return new Set(Array.isArray(parsed) ? parsed.filter((id) => typeof id === 'string') : [])
+      } catch {
+        return new Set()
+      }
+    }
+
+    function saveFollowed() {
+      const ids = Array.from(followed)
+      try {
+        window.localStorage.setItem(FOLLOW_KEY, JSON.stringify(ids.slice(Math.max(0, ids.length - FOLLOW_LIMIT))))
+      } catch (error) {
+        console.error('[run-monitor] could not persist followed sessions:', error)
+      }
+    }
+
+    function toggleFollow(sessionId) {
+      if (typeof sessionId !== 'string' || sessionId === '') return
+      if (followed.has(sessionId)) followed.delete(sessionId)
+      else followed.add(sessionId)
+      saveFollowed()
+      store.set({ followRev: (store.get().followRev || 0) + 1 })
+      void refresh()
+    }
+
     /**
      * Two independent channels: the in-app bubble and the OS notification.
      * Both start switched on, and the choice survives reloads.
@@ -451,6 +518,20 @@ window.__ModuleLoader__.load({
         if (status && typeof status.completionUnread === 'boolean') return status.completionUnread
       }
       return !seenKeys.has(seenKeyOf(task))
+    }
+
+    /**
+     * 监控分组：实时状态优先，关注中兜底——关注的会话一旦进入执行中 / 待回复 /
+     * 未读，仍归到对应状态；三个状态都没有时，关注的会话才落在关注中。
+     */
+    function monitorStateOf(task, completedUnread) {
+      if (task.state === 'awaiting') return 'awaiting'
+      if (task.state === 'running') return 'running'
+      // 宿主补出来的 pinned 行来自磁盘日志，没有状态投影：显式标为未读才算未读。
+      const unread = task.pinned === true ? forcedUnread.has(task.id) : completedUnread(task)
+      if (task.state === 'completed' && unread) return 'completed'
+      if (followed.has(task.id)) return 'followed'
+      return ''
     }
 
     /** Notify on a transition into 待回复 / 已完成; never on the first sighting. */
@@ -729,6 +810,7 @@ window.__ModuleLoader__.load({
       noticeAnchor: null,
       tasks: [],
       counts: null,
+      followRev: 0,
       notices: [],
       pending: [],
       settings: loadSettings(),
@@ -806,6 +888,11 @@ window.__ModuleLoader__.load({
                     if (typeof sessionId !== 'string' || sessionId === '') return []
                     return [
                       {
+                        id: 'dsh-run-monitor-follow',
+                        label: followed.has(sessionId) ? t('unfollow') : t('follow'),
+                        run: () => toggleFollow(sessionId),
+                      },
+                      {
                         id: 'dsh-run-monitor-unread',
                         label: t('markUnread'),
                         run: () => markForcedUnread(sessionId),
@@ -831,6 +918,12 @@ window.__ModuleLoader__.load({
           ctx.slots.register(
             { name: 'sidebar.workspaces.session.menu.item', id: 'dsh-run-monitor.unread', order: 460 },
             (props) => h(UnreadMenuItem, { sessionId: props?.sessionId, useMenuOpenState: props?.useMenuOpenState }),
+          ),
+        )
+        ctx.slots.inject('sidebar.workspaces.session.menu.item', () =>
+          ctx.slots.register(
+            { name: 'sidebar.workspaces.session.menu.item', id: 'dsh-run-monitor.follow', order: 470 },
+            (props) => h(FollowMenuItem, { sessionId: props?.sessionId, useMenuOpenState: props?.useMenuOpenState }),
           ),
         )
 
@@ -1069,7 +1162,7 @@ window.__ModuleLoader__.load({
     }
 
     function url() {
-      const ids = Array.from(forcedUnread)
+      const ids = Array.from(new Set(Array.from(forcedUnread).concat(Array.from(followed))))
       if (ids.length === 0) return routeUrl(ENDPOINT)
       return routeUrl(ENDPOINT + '?pinned=' + encodeURIComponent(ids.join(',')))
     }
@@ -1179,13 +1272,6 @@ window.__ModuleLoader__.load({
      * replace). Selecting a filter hides the tree and shows our own list in the
      * row above the bar.
      */
-    function stateOfTab(tab) {
-      if (tab === 'unread') return 'completed'
-      if (tab === 'awaiting') return 'awaiting'
-      if (tab === 'running') return 'running'
-      return null
-    }
-
     /** Ancestor column that holds the sidebar footer rows (our launcher lives in it). */
     function footerColumn() {
       const anchor = probeElement !== null ? probeElement : launcherElement
@@ -1217,8 +1303,16 @@ window.__ModuleLoader__.load({
         let placed = null
         // 筛选项固定在侧栏工作区底部：作为 .bw-root 的最后一个子节点，不随列表滚动。
         const place = () => {
-          const root = document.querySelector('.bw-root')
-          const tree = root === null ? null : root.querySelector('.bw-tree')
+          let root = null
+          let tree = null
+          for (const candidate of Array.from(document.querySelectorAll('.bw-root'))) {
+            const found = candidate.querySelector(':scope > .bw-tree') || candidate.querySelector('.bw-tree')
+            if (found !== null) {
+              root = candidate
+              tree = found
+              break
+            }
+          }
           if (root === null || tree === null) return false
           const footer = footerColumn()
           if (footer === null) return false
@@ -1249,7 +1343,12 @@ window.__ModuleLoader__.load({
         }
         // 工作区浏览器重渲染时容器会被移除，补回原位，portal 才有落点。
         const keep = window.setInterval(() => {
-          if (barHost !== null && (!barHost.isConnected || barHost.parentElement === null)) place()
+          if (barHost === null) return
+          if (!barHost.isConnected || barHost.parentElement === null) {
+            place()
+            return
+          }
+          if (panelHost !== null && (!panelHost.isConnected || panelHost.parentElement === null)) place()
         }, 1000)
         return () => {
           window.clearInterval(retry)
@@ -1262,10 +1361,13 @@ window.__ModuleLoader__.load({
 
       React.useEffect(() => {
         if (hosts === null) return undefined
-        const tree = document.querySelector('.bw-tree')
-        if (tree === null) return undefined
-        tree.style.display = tab === 'workspace' ? '' : 'none'
-        hosts.panel.style.display = tab === 'workspace' ? 'none' : ''
+        const root = hosts.panel.parentElement
+        if (root === null) return undefined
+        const filtering = tab !== 'workspace'
+        root.classList.toggle('dsh-run-monitor-filtering', filtering)
+        const tree = root.querySelector(':scope > .bw-tree')
+        if (tree !== null) tree.style.display = filtering ? 'none' : ''
+        hosts.panel.style.display = filtering ? '' : 'none'
         return undefined
       }, [hosts, tab])
 
@@ -1277,9 +1379,7 @@ window.__ModuleLoader__.load({
       if (hosts === null) return null
       const tabs = [
         { id: 'workspace', label: t('tabWorkspace'), count: 0 },
-        { id: 'unread', label: t('tabUnread'), count: counts.completed },
-        { id: 'awaiting', label: t('tabAwaiting'), count: counts.awaiting },
-        { id: 'running', label: t('tabRunning'), count: counts.running },
+        { id: 'monitor', label: t('tabMonitor'), count: counts.awaiting + counts.completed + counts.running + counts.followed },
       ]
       const stripChildren = []
       for (const item of tabs) {
@@ -1315,15 +1415,14 @@ window.__ModuleLoader__.load({
         h('div', { key: 'entry', className: 'dsh-run-monitor-bar__row' }, renderLauncher(state, true, false)),
       )
       const portals = [ReactDOM.createPortal(bar, hosts.bar)]
-      const tabState = stateOfTab(tab)
-      if (tabState !== null) {
-        const group = GROUPS.find((entry) => entry.state === tabState)
+      if (tab !== 'workspace') {
+        const monitorProps = { openSession: props.openSession, deferSeen: true }
         portals.push(
           ReactDOM.createPortal(
             h(
               'div',
               { key: 'panel', className: 'dsh-run-monitor-tab-panel', role: 'tabpanel' },
-              sectionOf(group, state.tasks, { openSession: props.openSession, deferSeen: true }, completedUnread, {}, () => {}),
+              MONITOR_GROUPS.map((group) => sectionOf(group, state.tasks, monitorProps, completedUnread, {}, () => {})),
             ),
             hosts.panel,
           ),
@@ -1359,6 +1458,39 @@ window.__ModuleLoader__.load({
           h('circle', { cx: 8, cy: 8, r: 5.2, fill: 'currentColor', stroke: 'none' }),
         ),
         h('span', null, t('markUnread')),
+      )
+    }
+
+    function FollowMenuItem(props) {
+      useStore(store)
+      if (nativeSessionMenu) return null
+      const sessionId = props?.sessionId
+      if (typeof sessionId !== 'string' || sessionId === '') return null
+      const openState = typeof props?.useMenuOpenState === 'function' ? props.useMenuOpenState() : null
+      const close = Array.isArray(openState) && typeof openState[1] === 'function' ? openState[1] : null
+      const active = followed.has(sessionId)
+      const onSelect = () => {
+        if (close !== null) close(false)
+        toggleFollow(sessionId)
+      }
+      return h(
+        'button',
+        { type: 'button', role: 'menuitem', className: 'dsh-run-monitor-menu-item', onClick: onSelect },
+        h(
+          'svg',
+          {
+            viewBox: '0 0 16 16',
+            width: 14,
+            height: 14,
+            fill: active ? 'currentColor' : 'none',
+            stroke: 'currentColor',
+            strokeWidth: 1.3,
+            strokeLinejoin: 'round',
+            'aria-hidden': true,
+          },
+          h('path', { d: STAR_PATH }),
+        ),
+        h('span', null, t(active ? 'unfollow' : 'follow')),
       )
     }
 
@@ -1495,12 +1627,13 @@ window.__ModuleLoader__.load({
           previous &&
           previous.running === counts.running &&
           previous.awaiting === counts.awaiting &&
-          previous.completed === counts.completed
+          previous.completed === counts.completed &&
+          previous.followed === counts.followed
         ) {
           return
         }
         store.set({ counts })
-      }, [state.tasks, statusMap])
+      }, [state.tasks, statusMap, state.followRev])
 
       React.useEffect(() => {
         if (!state.open) return undefined
@@ -1851,46 +1984,53 @@ window.__ModuleLoader__.load({
     }
 
     function sectionOf(group, tasks, props, completedUnread, collapsed, onToggle) {
-      const rows = tasks.filter((task) => task.state === group.state)
+      const rows = tasks.filter((task) => monitorStateOf(task, completedUnread) === group.state)
       rows.sort(
         (left, right) =>
           (group.state === 'completed' ? right.finishedAt || right.updatedAt : right.updatedAt || 0) -
           (group.state === 'completed' ? left.finishedAt || left.updatedAt : left.updatedAt || 0),
       )
-      const visible = group.state === 'completed' ? rows.filter((task) => completedUnread(task)) : rows
+      const visible = rows
       const folded = collapsed[group.state] === true
+      const empty = visible.length === 0
+      const headChildren = [
+        h('span', { key: 'dot', className: 'dsh-run-monitor-section__dot', 'aria-hidden': 'true' }),
+        h('span', { key: 'label', className: 'dsh-run-monitor-section__label' }, t(group.labelKey)),
+        h('span', { key: 'count', className: 'dsh-run-monitor-section__count' }, String(visible.length)),
+      ]
+      // 没有数据的状态只保留一行标题（不可折叠），不再单独占一行空提示。
+      if (!empty) headChildren.push(h('span', { key: 'chevron', className: 'dsh-run-monitor-section__chevron', 'aria-hidden': 'true' }, '▾'))
       return h(
         'section',
         {
-          className: 'dsh-run-monitor-section' + (folded ? '' : ' is-open'),
+          className: 'dsh-run-monitor-section' + (folded ? '' : ' is-open') + (empty ? ' is-empty' : ''),
           'data-state': group.state,
           'data-collapsed': folded ? 'true' : 'false',
           key: group.state,
         },
-        h(
-          'button',
-          {
-            type: 'button',
-            className: 'dsh-run-monitor-section__head',
-            'aria-expanded': folded ? 'false' : 'true',
-            onClick: () => onToggle(group.state),
-          },
-          h('span', { className: 'dsh-run-monitor-section__dot', 'aria-hidden': 'true' }),
-          h('span', { className: 'dsh-run-monitor-section__label' }, t(group.labelKey)),
-          h('span', { className: 'dsh-run-monitor-section__count' }, String(visible.length)),
-          h('span', { className: 'dsh-run-monitor-section__chevron', 'aria-hidden': 'true' }, '▾'),
-        ),
+        empty
+          ? h('div', { className: 'dsh-run-monitor-section__head' }, headChildren)
+          : h(
+              'button',
+              {
+                type: 'button',
+                className: 'dsh-run-monitor-section__head',
+                'aria-expanded': folded ? 'false' : 'true',
+                onClick: () => onToggle(group.state),
+              },
+              headChildren,
+            ),
         folded
           ? null
-          : visible.length === 0
-            ? h('div', { className: 'dsh-run-monitor-empty' }, t(group.emptyKey))
+          : empty
+            ? null
             : h(
                 'ul',
                 null,
                 visible.map((task) =>
                   h(
                     'li',
-                    { key: task.id },
+                    { key: task.id, className: 'dsh-run-monitor-item' },
                     h(
                       'button',
                       {
@@ -1901,7 +2041,7 @@ window.__ModuleLoader__.load({
                         title: task.title,
                         onClick: () => {
                           if (!props.openSession(task.id)) return
-                          if (props.deferSeen === true) {
+                          if (props.deferSeen === true && monitorStateOf(task, completedUnread) !== 'followed') {
                             // 未读面板里点开会话先保留这一行：等打开下一个会话
                             // 或切换 tab 时，再把上一次点开的标为已读。
                             flushDeferred()
@@ -1931,9 +2071,45 @@ window.__ModuleLoader__.load({
                         h('span', { className: 'dsh-run-monitor-row__sub' }, subtitleOf(task)),
                       ),
                     ),
+                    starButton(task),
                   ),
                 ),
               ),
+      )
+    }
+
+    /** 监控中每一行最右侧的关注开关：已关注为实心黄色五角星，否则为空心。 */
+    function starButton(task) {
+      const active = followed.has(task.id)
+      const label = t(active ? 'unfollow' : 'follow')
+      return h(
+        'button',
+        {
+          type: 'button',
+          key: 'star',
+          className: 'dsh-run-monitor-star' + (active ? ' is-followed' : ''),
+          title: label,
+          'aria-label': label,
+          'aria-pressed': active ? 'true' : 'false',
+          onClick: (event) => {
+            if (event && typeof event.stopPropagation === 'function') event.stopPropagation()
+            toggleFollow(task.id)
+          },
+        },
+        h(
+          'svg',
+          {
+            viewBox: '0 0 16 16',
+            width: 14,
+            height: 14,
+            fill: active ? 'currentColor' : 'none',
+            stroke: 'currentColor',
+            strokeWidth: 1.3,
+            strokeLinejoin: 'round',
+            'aria-hidden': 'true',
+          },
+          h('path', { d: STAR_PATH }),
+        ),
       )
     }
 
@@ -1979,11 +2155,11 @@ window.__ModuleLoader__.load({
     }
 
     function countsOf(tasks, statusMap) {
-      const counts = { running: 0, awaiting: 0, completed: 0 }
+      const counts = { running: 0, awaiting: 0, completed: 0, followed: 0 }
+      const unread = (task) => isUnreadCompletion(task, statusMap, seen)
       for (const task of tasks) {
-        if (task.state === 'running') counts.running += 1
-        else if (task.state === 'awaiting') counts.awaiting += 1
-        else if (task.state === 'completed' && isUnreadCompletion(task, statusMap, seen)) counts.completed += 1
+        const state = monitorStateOf(task, unread)
+        if (state !== '' && counts[state] !== undefined) counts[state] += 1
       }
       return counts
     }
