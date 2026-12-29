@@ -93,6 +93,7 @@ export function apply(ctx) {
       ctx.webServer.register({
         kind: 'prefix',
         path: ROUTE_PREFIX,
+        auth: 'required',
         handler: async (req, res) => {
           const requestUrl = new URL(req.url ?? '/', 'http://dsh.internal')
           const pathname = requestUrl.pathname
@@ -294,7 +295,7 @@ async function appendPinnedTasks(ctx, tasks, ids) {
       title: titles.get(id) || basename(cwd) || id,
       state: 'completed',
       childRunning: false,
-      group: groups.get(id) ?? { label: basename(cwd), path: cwd },
+      group: { label: groups.get(id)?.label || basename(cwd), path: cwd },
       turn: 0,
       lastActivity: '',
       reason: 'completed',
@@ -706,8 +707,9 @@ function civilKey(milliseconds) {
 }
 
 /**
- * Maps every session to the workspace (directory) that owns it, so the browser
- * half can label each task with the directory it came from.
+ * Maps every session to the display title of the workspace that owns it.
+ * Directory paths come from each Session's own `header.cwd`; `Workspace.path`
+ * no longer exists in current DSH.
  */
 function workspaceLabels(ctx) {
   const map = new Map()
@@ -728,10 +730,9 @@ function workspaceLabels(ctx) {
 
 function workspaceLabel(workspace) {
   if (typeof workspace?.title === 'string' && workspace.title.trim() !== '') {
-    return { label: clip(workspace.title.trim(), 24), path: typeof workspace.path === 'string' ? workspace.path : '' }
+    return { label: clip(workspace.title.trim(), 24) }
   }
-  const path = typeof workspace?.path === 'string' ? workspace.path : ''
-  return { label: basename(path), path }
+  return null
 }
 
 function basename(path) {
@@ -741,6 +742,7 @@ function basename(path) {
 
 function describeSession(session, titles, group, childRunning) {
   const header = session?.header ?? {}
+  const cwd = typeof header.cwd === 'string' ? header.cwd : ''
   const events = tailEvents(session)
   const last = events.length > 0 ? events[events.length - 1] : undefined
   const turn = turnStateOf(session)
@@ -756,7 +758,7 @@ function describeSession(session, titles, group, childRunning) {
     title: titleOf(session, events, titles),
     state,
     childRunning: childRunning === true,
-    group: group ?? { label: basename(typeof header.cwd === 'string' ? header.cwd : ''), path: typeof header.cwd === 'string' ? header.cwd : '' },
+    group: { label: group?.label || basename(cwd), path: cwd },
     turn: typeof last?.data?.turn === 'number' ? last.data.turn : 0,
     pending: pending === null ? undefined : pending,
     lastActivity: last === undefined ? '' : activityOf(last),
@@ -764,7 +766,7 @@ function describeSession(session, titles, group, childRunning) {
     createdAt: numberOr(header.createdAt, 0),
     updatedAt: timeOf(last) || numberOr(header.createdAt, 0),
     finishedAt: finished === undefined ? 0 : timeOf(finished),
-    cwd: typeof header.cwd === 'string' ? header.cwd : '',
+    cwd,
     agentPreset: typeof header.agentPreset === 'string' ? header.agentPreset : '',
   }
 }

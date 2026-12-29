@@ -239,7 +239,10 @@ window.__ModuleLoader__.load({
       '.dsh-run-monitor-section__count{margin-left:auto;min-width:18px;padding:1px 6px;border-radius:999px;background:var(--dsw-alias-bg-layer-1);font-size:10.5px;font-variant-numeric:tabular-nums;text-align:center}',
       // Rows live inside their card, so ownership is structural rather than indentation.
       '.dsh-run-monitor-section ul{margin:0;padding:4px 6px 6px;list-style:none}',
-      '.dsh-run-monitor-item{display:flex;align-items:center;gap:2px}',
+      '.dsh-run-monitor-item{display:flex;align-items:center;gap:2px;border-radius:8px}',
+      '.dsh-run-monitor-item.is-opened{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 16%,var(--dsw-alias-bg-layer-1));box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--dsw-alias-brand-primary) 58%,transparent)}',
+      '.dsh-run-monitor-item.is-opened .dsh-run-monitor-row{background:transparent}',
+      '.dsh-run-monitor-item.is-opened .dsh-run-monitor-row:hover{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 10%,transparent)}',
       '.dsh-run-monitor-item .dsh-run-monitor-row{flex:1 1 auto;width:auto;min-width:0}',
       '.dsh-run-monitor-star{flex:none;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;margin-right:2px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer}',
       '.dsh-run-monitor-star:hover{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}',
@@ -247,7 +250,6 @@ window.__ModuleLoader__.load({
       '.dsh-run-monitor-divider{height:1px;margin:10px 2px 12px;background:var(--dsw-alias-border-l1)}',
       '.dsh-run-monitor-row{display:flex;align-items:center;gap:6px;width:100%;padding:7px 9px;border:0;border-radius:7px;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;text-align:left;cursor:pointer;min-width:0}',
       '.dsh-run-monitor-row:hover{background:var(--dsw-alias-bg-layer-2)}',
-      '.dsh-run-monitor-row.is-opened{background:var(--dsw-alias-bg-layer-2);box-shadow:inset 2px 0 0 var(--dsw-alias-brand-primary)}',
       '.dsh-run-monitor-row__body{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:1px}',
       '.dsh-run-monitor-row__line{display:flex;align-items:center;gap:6px;min-width:0}',
       '.dsh-run-monitor-dir{flex:none;max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:1px 5px;border:1px solid var(--dsw-alias-border-l1);border-radius:4px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-brand-primary);font-size:10px;line-height:14px}',
@@ -282,7 +284,6 @@ window.__ModuleLoader__.load({
       '.dsh-run-monitor-stats__note{margin-top:6px;font-size:10.5px;color:var(--dsw-alias-label-secondary)}',
       '.dsh-run-monitor-footer{padding:6px 12px 8px;border-top:1px solid var(--dsw-alias-border-l1);font-size:11px;color:var(--dsw-alias-label-secondary);opacity:.68}',
       '.dsh-run-monitor-menu-item{display:flex;align-items:center;gap:6px;width:100%}',
-      '.dsh-run-monitor-unread-dot{display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--dsw-alias-state-success-primary);box-shadow:0 0 0 1px color-mix(in srgb,var(--dsw-alias-state-success-primary) 20%,transparent)}',
       '.dsh-run-monitor-bar-host{position:relative;z-index:3;flex:none;width:100%;box-sizing:border-box;background-color:var(--dsw-specific-sidebar-fill);display:flex;flex-direction:column;gap:2px;padding:5px 5px 4px;overflow:hidden}',
       '.dsh-run-monitor-tabs{display:flex;align-items:center;gap:3px;min-width:0;height:22px;overflow:hidden}',
       '.dsh-run-monitor-bar__row{min-width:0}',
@@ -296,6 +297,9 @@ window.__ModuleLoader__.load({
       '.dsh-run-monitor-tab.is-on{background-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 18%,transparent);color:var(--dsw-alias-brand-primary);box-shadow:none}',
       '.dsh-run-monitor-tab__count{margin-left:4px;font-variant-numeric:tabular-nums;opacity:.85}',
       '.dsh-run-monitor-tab-panel{display:flex;flex-direction:column;gap:2px}',
+      // Host DOM 定位失败时的兜底浮层：Tab 与监控列表仍可用，且不碰原来的工作区树。
+      '.dsh-run-monitor-tabs-fallback{position:fixed;z-index:65;left:8px;bottom:72px;width:min(300px,calc(100vw - 16px));max-height:min(62vh,520px);display:flex;flex-direction:column;gap:4px;padding:6px;border:1px solid var(--dsw-alias-border-l1);border-radius:10px;background:var(--dsw-alias-bg-overlay);color:var(--dsw-alias-label-primary);box-shadow:0 14px 34px rgba(0,0,0,.22);overflow:auto;box-sizing:border-box;pointer-events:auto}',
+      '.dsh-run-monitor-tabs-fallback .dsh-run-monitor-tab-panel{flex:1 1 auto;min-height:0;overflow:auto;padding:2px 2px 4px}',
       '.dsh-run-monitor-error{padding:6px 10px;font-size:11.5px;color:var(--dsw-alias-state-error-primary)}',
       '.dsh-run-monitor-error button{margin-left:6px;border:0;background:transparent;color:inherit;font:inherit;text-decoration:underline;cursor:pointer}',
       '.dsh-run-monitor-notices{position:fixed;z-index:70;display:flex;flex-direction:column-reverse;gap:10px;pointer-events:none}',
@@ -382,15 +386,14 @@ window.__ModuleLoader__.load({
     }
 
     /**
-     * The right-click "mark as unread" verb: the shell's status projection is
-     * read-only, so an explicit id set overrides it until the task is opened
-     * from the popover again.
+     * Local fallback for the right-click "mark as unread" verb when the Host
+     * status table or its mark action is unavailable. When the official table
+     * is present, official completionUnread stays authoritative.
      */
     const forcedUnread = loadForcedUnread()
-
-    // True once the shared context-menu service accepted our contribution;
-    // the legacy list row then stays out of the way.
-    let nativeSessionMenu = false
+    // Host-confirmed unread marks (native context menu / other clients). IDs
+    // absent from the live snapshot are fetched through the same pinned path.
+    const hostUnread = new Set()
 
     function loadTab() {
       try {
@@ -441,6 +444,30 @@ window.__ModuleLoader__.load({
       if (!forcedUnread.delete(sessionId)) return
       saveForcedUnread()
       store.set({})
+    }
+
+    /**
+     * Mirrors the Host status table's unread completion IDs into the pinned
+     * request set. Returns true when a new unread ID appeared, so a Host-side
+     * "mark unread" for a session outside the live snapshot can be backfilled.
+     */
+    function rememberHostUnread(statusMap) {
+      if (!statusMap || typeof statusMap.forEach !== 'function') return false
+      const next = new Set()
+      try {
+        statusMap.forEach((value, id) => {
+          if (typeof id === 'string' && value && value.completionUnread === true) next.add(id)
+        })
+      } catch {
+        return false
+      }
+      let added = false
+      for (const id of next) {
+        if (!hostUnread.has(id)) added = true
+      }
+      hostUnread.clear()
+      for (const id of next) hostUnread.add(id)
+      return added
     }
 
     /** 关注的会话（监控中“关注中”分组的来源），与标为未读一样持久化。 */
@@ -506,6 +533,85 @@ window.__ModuleLoader__.load({
     }
 
     /**
+     * The shell's status projection can be a Map, a plain object, or absent
+     * (older DSH hosts). Never let a missing or malformed projection break the
+     * monitor: callers fall back to the Host-derived task state.
+     */
+    function statusOf(statusMap, sessionId) {
+      if (!statusMap || typeof statusMap !== 'object') return null
+      try {
+        const value = typeof statusMap.get === 'function' ? statusMap.get(sessionId) : statusMap[sessionId]
+        return value !== null && typeof value === 'object' ? value : null
+      } catch {
+        return null
+      }
+    }
+
+    function statusPendingOf(status, task) {
+      const pending = status && status.pendingInteraction
+      if (pending === null || pending === undefined || pending === false) return null
+      let question = ''
+      let kind = 'question'
+      let tool = ''
+      if (typeof pending === 'string') {
+        question = pending
+      } else if (typeof pending === 'object') {
+        for (const key of ['question', 'prompt', 'summary', 'title', 'reason', 'description', 'detail']) {
+          if (typeof pending[key] === 'string' && pending[key].trim() !== '') {
+            question = pending[key].trim()
+            break
+          }
+        }
+        if (typeof pending.kind === 'string') kind = pending.kind
+        if (typeof pending.tool === 'string') tool = pending.tool
+        else if (typeof pending.name === 'string') tool = pending.name
+      }
+      if (question === '' && task && task.pending && typeof task.pending.question === 'string') {
+        question = task.pending.question
+      }
+      if (question.length > 160) question = question.slice(0, 160) + '…'
+      return Object.assign({}, (task && task.pending) || {}, { kind, tool, question })
+    }
+
+    function effectiveStateOf(task, statusMap) {
+      const status = statusOf(statusMap, task && task.id)
+      const hostState = task && typeof task.state === 'string' ? task.state : 'unknown'
+      if (status === null) return hostState
+      if (
+        status.pendingInteraction !== null &&
+        status.pendingInteraction !== undefined &&
+        status.pendingInteraction !== false
+      ) {
+        return 'awaiting'
+      }
+      // The Host snapshot already knows running/awaiting states (including a
+      // parent whose turn closed while delegated children still run). The
+      // status table only adds upgrades -- it can lag behind live events, so
+      // never let its "not running" downgrade an active Host task.
+      if (hostState === 'running' || hostState === 'awaiting') return hostState
+      if (status.running === true) return 'running'
+      // A parent turn can look closed in the official status table while its
+      // delegated children still run. Keep it in 执行中 so it is not reported
+      // as finished early. A real user-facing pending request still wins.
+      if (task && task.childRunning === true && hostState !== 'awaiting') return 'running'
+      if (hostState === 'completed') return 'completed'
+      return hostState
+    }
+
+    function withSessionStatus(tasks, statusMap) {
+      if (!Array.isArray(tasks) || tasks.length === 0 || !statusMap || typeof statusMap !== 'object') return tasks
+      return tasks.map((task) => {
+        if (!task || typeof task.id !== 'string') return task
+        const status = statusOf(statusMap, task.id)
+        if (status === null) return task
+        const state = effectiveStateOf(task, statusMap)
+        const pending = state === 'awaiting' ? statusPendingOf(status, task) : undefined
+        if (state === task.state && pending === undefined) return task
+        return Object.assign({}, task, { state, pending })
+      })
+    }
+
+    /**
      * Prefer the shell's status projection; fall back to our own click history
      * when the projection does not carry this session.
      */
@@ -513,10 +619,10 @@ window.__ModuleLoader__.load({
       // 点开但尚未冲刷的会话继续留在未读列表里，压过宿主"打开即已读"的投影。
       if (deferredHold.has(task.id)) return true
       if (forcedUnread.has(task.id)) return true
-      if (statusMap && typeof statusMap.get === 'function') {
-        const status = statusMap.get(task.id)
-        if (status && typeof status.completionUnread === 'boolean') return status.completionUnread
-      }
+      const status = statusOf(statusMap, task.id)
+      if (status !== null && typeof status.completionUnread === 'boolean') return status.completionUnread
+      // 宿主补出来的 pinned 行来自磁盘日志，没有状态投影：显式标为未读才算未读。
+      if (task.pinned === true) return false
       return !seenKeys.has(seenKeyOf(task))
     }
 
@@ -527,9 +633,7 @@ window.__ModuleLoader__.load({
     function monitorStateOf(task, completedUnread) {
       if (task.state === 'awaiting') return 'awaiting'
       if (task.state === 'running') return 'running'
-      // 宿主补出来的 pinned 行来自磁盘日志，没有状态投影：显式标为未读才算未读。
-      const unread = task.pinned === true ? forcedUnread.has(task.id) : completedUnread(task)
-      if (task.state === 'completed' && unread) return 'completed'
+      if (task.state === 'completed' && completedUnread(task)) return 'completed'
       if (followed.has(task.id)) return 'followed'
       return ''
     }
@@ -870,6 +974,36 @@ window.__ModuleLoader__.load({
         }
         openTarget = openSession
 
+        // Mark as unread through the Host's shared session-status table when it
+        // is available: opening the Session anywhere then clears it naturally.
+        // Older or unsynchronized hosts fall back to the local marker.
+        const markUnread = (sessionId) => {
+          let table = null
+          try {
+            table = ctx.get?.('uiSession:sessionStatus') ?? ctx.get?.('uiSession')?.sessionStatus
+          } catch {
+            table = null
+          }
+          if (!table || typeof table.mark !== 'function') {
+            markForcedUnread(sessionId)
+            return
+          }
+          Promise.resolve()
+            .then(() => table.mark(sessionId, true))
+            .then(
+              () => {
+                if (forcedUnread.delete(sessionId)) {
+                  saveForcedUnread()
+                  store.set({})
+                }
+                void refresh()
+              },
+              () => {
+                markForcedUnread(sessionId)
+              },
+            )
+        }
+
         // Sidebar right-click: the shared context menu takes per-target
         // contributions, so a completion the user already read can be pushed
         // back to unread without touching the shell's own read state.
@@ -895,13 +1029,12 @@ window.__ModuleLoader__.load({
                       {
                         id: 'dsh-run-monitor-unread',
                         label: t('markUnread'),
-                        run: () => markForcedUnread(sessionId),
+                        run: () => markUnread(sessionId),
                       },
                     ]
                   },
                 })
                 if (typeof off === 'function') ctx.effect(() => off, 'dsh-run-monitor: session menu')
-                nativeSessionMenu = true
               } catch (error) {
                 console.error('[run-monitor] context menu registration failed:', error)
               }
@@ -910,29 +1043,6 @@ window.__ModuleLoader__.load({
             console.error('[run-monitor] context menu injection failed:', error)
           }
         }
-
-        // Older shells render the sidebar's session menu from a list slot
-        // instead of the shared menu service; the row hides itself when the
-        // native service is present so the action is never offered twice.
-        ctx.slots.inject('sidebar.workspaces.session.menu.item', () =>
-          ctx.slots.register(
-            { name: 'sidebar.workspaces.session.menu.item', id: 'dsh-run-monitor.unread', order: 460 },
-            (props) => h(UnreadMenuItem, { sessionId: props?.sessionId, useMenuOpenState: props?.useMenuOpenState }),
-          ),
-        )
-        ctx.slots.inject('sidebar.workspaces.session.menu.item', () =>
-          ctx.slots.register(
-            { name: 'sidebar.workspaces.session.menu.item', id: 'dsh-run-monitor.follow', order: 470 },
-            (props) => h(FollowMenuItem, { sessionId: props?.sessionId, useMenuOpenState: props?.useMenuOpenState }),
-          ),
-        )
-
-        ctx.slots.inject('sidebar.session.row.leading', () =>
-          ctx.slots.register(
-            { name: 'sidebar.session.row.leading', id: 'dsh-run-monitor.unread-dot', order: 40 },
-            (props) => h(UnreadDot, { sessionId: props?.sessionId }),
-          ),
-        )
 
         // Tabs above the workspace/session browser.
         ctx.slots.inject('shell.overlay', () =>
@@ -1141,7 +1251,6 @@ window.__ModuleLoader__.load({
         .then((body) => {
           if (!body || body.ok !== true || !Array.isArray(body.tasks)) throw new Error('invalid payload')
           lastFetchAt = Date.now()
-          trackStates(body.tasks)
           store.set({
             tasks: body.tasks,
             loading: false,
@@ -1162,7 +1271,7 @@ window.__ModuleLoader__.load({
     }
 
     function url() {
-      const ids = Array.from(new Set(Array.from(forcedUnread).concat(Array.from(followed))))
+      const ids = Array.from(new Set(Array.from(forcedUnread).concat(Array.from(hostUnread), Array.from(followed))))
       if (ids.length === 0) return routeUrl(ENDPOINT)
       return routeUrl(ENDPOINT + '?pinned=' + encodeURIComponent(ids.join(',')))
     }
@@ -1274,109 +1383,191 @@ window.__ModuleLoader__.load({
      */
     /** Ancestor column that holds the sidebar footer rows (our launcher lives in it). */
     function footerColumn() {
-      const anchor = probeElement !== null ? probeElement : launcherElement
+      const anchor = probeElement !== null && probeElement.isConnected !== false ? probeElement : launcherElement
       if (anchor === null || anchor.parentElement === null) return null
-      let node = anchor
-      for (let depth = 0; depth < 4 && node.parentElement !== null; depth += 1) {
-        const parent = node.parentElement
-        const style = window.getComputedStyle(parent)
-        const column = style.display === 'flex' &&
-          (style.flexDirection === 'column' || style.flexDirection === 'column-reverse')
-        if (column && parent.getBoundingClientRect().width > 120) return parent
-        node = parent
+      try {
+        let node = anchor
+        for (let depth = 0; depth < 4 && node.parentElement !== null; depth += 1) {
+          const parent = node.parentElement
+          const style = window.getComputedStyle(parent)
+          const column = style.display === 'flex' &&
+            (style.flexDirection === 'column' || style.flexDirection === 'column-reverse')
+          if (column && parent.getBoundingClientRect().width > 120) return parent
+          node = parent
+        }
+      } catch {
+        return null
       }
       return null
+    }
+
+    /** 窄栏只有 rail 入口、没有隐藏探针；宽栏两者都在。 */
+    function layoutIsRail() {
+      const probeAlive = probeElement !== null && probeElement.isConnected !== false
+      const launcherAlive = launcherElement !== null && launcherElement.isConnected !== false
+      return (
+        !probeAlive &&
+        launcherAlive &&
+        typeof launcherElement.classList?.contains === 'function' &&
+        launcherElement.classList.contains('is-rail')
+      )
+    }
+
+    function useSafeSessionStatus(hook) {
+      if (typeof hook !== 'function') return null
+      try {
+        const value = hook((snapshot) => snapshot)
+        return value !== null && typeof value === 'object' ? value : null
+      } catch (error) {
+        console.error('[run-monitor] session status hook failed:', error)
+        return null
+      }
     }
 
     function WorkspaceTabs(props) {
       const state = useStore(store)
       const [tab, setTab] = React.useState(loadTab)
-      const [hosts, setHosts] = React.useState(null)
+      const [view, setView] = React.useState({ bar: null, panel: null, fallback: false })
 
       React.useEffect(() => {
-        if (ReactDOM === null || typeof ReactDOM.createPortal !== 'function') {
-          console.error('[run-monitor] workspace tabs need ReactDOM.createPortal')
-          return undefined
+        let disposed = false
+        const publish = (bar, panel, fallback) => {
+          if (disposed) return
+          setView((previous) =>
+            previous.bar === bar && previous.panel === panel && previous.fallback === fallback
+              ? previous
+              : { bar, panel, fallback },
+          )
+        }
+        const hasPortal = ReactDOM !== null && typeof ReactDOM.createPortal === 'function'
+        if (!hasPortal) {
+          // 没有 createPortal 时完全不碰宿主 DOM，直接在 slot 内渲染兜底浮层。
+          const sync = () => publish(null, null, !layoutIsRail())
+          const first = window.setTimeout(sync, 500)
+          const timer = window.setInterval(sync, 1000)
+          return () => {
+            disposed = true
+            window.clearTimeout(first)
+            window.clearInterval(timer)
+          }
         }
         let barHost = null
         let panelHost = null
-        let placed = null
-        // 筛选项固定在侧栏工作区底部：作为 .bw-root 的最后一个子节点，不随列表滚动。
+        let rootEl = null
+        let treeEl = null
+        let waited = false
+        const restoreRoot = () => {
+          if (rootEl !== null) {
+            rootEl.classList.remove('dsh-run-monitor-filtering')
+            if (treeEl !== null) treeEl.style.display = ''
+          }
+          rootEl = null
+          treeEl = null
+        }
+        const detach = (node) => {
+          if (node !== null && node.parentElement !== null) node.parentElement.removeChild(node)
+        }
+        // 能定位到宿主容器就作为 .bw-root 的最后一个子节点；定位不到则退回浮层。
         const place = () => {
-          let root = null
-          let tree = null
-          for (const candidate of Array.from(document.querySelectorAll('.bw-root'))) {
-            const found = candidate.querySelector(':scope > .bw-tree') || candidate.querySelector('.bw-tree')
-            if (found !== null) {
-              root = candidate
-              tree = found
-              break
-            }
-          }
-          if (root === null || tree === null) return false
-          const footer = footerColumn()
-          if (footer === null) return false
-          if (barHost === null) {
-            barHost = document.createElement('div')
-            barHost.className = 'dsh-run-monitor-bar-host'
-          }
-          if (panelHost === null) {
-            panelHost = document.createElement('div')
-            panelHost.className = 'dsh-run-monitor-panel-host'
-            panelHost.style.display = 'none'
-          }
-          if (panelHost.parentElement !== root) root.insertBefore(panelHost, tree.nextSibling)
-          // 筛选行挂进页脚区域（页脚那一列的顶部），与运行监控入口同区但各自一行。
-          if (barHost.parentElement !== footer) footer.insertBefore(barHost, footer.firstChild)
-          barHost.style.order = '-1'
-          if (placed !== barHost) {
-            placed = barHost
-            setHosts({ bar: barHost, panel: panelHost })
-          }
-          return true
-        }
-        let retry = 0
-        if (!place()) {
-          retry = window.setInterval(() => {
-            if (place()) window.clearInterval(retry)
-          }, 500)
-        }
-        // 工作区浏览器重渲染时容器会被移除，补回原位，portal 才有落点。
-        const keep = window.setInterval(() => {
-          if (barHost === null) return
-          if (!barHost.isConnected || barHost.parentElement === null) {
-            place()
+          if (disposed) return
+          if (layoutIsRail()) {
+            restoreRoot()
+            detach(barHost)
+            detach(panelHost)
+            publish(null, null, false)
             return
           }
-          if (panelHost !== null && (!panelHost.isConnected || panelHost.parentElement === null)) place()
-        }, 1000)
+          let barOk = false
+          let panelOk = false
+          const footer = footerColumn()
+          if (footer !== null) {
+            if (barHost === null) {
+              barHost = document.createElement('div')
+              barHost.className = 'dsh-run-monitor-bar-host'
+            }
+            // 筛选行挂进页脚区域（页脚那一列的顶部），与运行监控入口同区但各自一行。
+            if (barHost.parentElement !== footer) footer.insertBefore(barHost, footer.firstChild)
+            barHost.style.order = '-1'
+            barOk = true
+          } else {
+            detach(barHost)
+          }
+          let foundRoot = null
+          let foundTree = null
+          try {
+            for (const candidate of Array.from(document.querySelectorAll('.bw-root'))) {
+              const found = candidate.querySelector(':scope > .bw-tree') || candidate.querySelector('.bw-tree')
+              if (found !== null) {
+                foundRoot = candidate
+                foundTree = found
+                break
+              }
+            }
+          } catch {
+            foundRoot = null
+            foundTree = null
+          }
+          if (barOk && foundRoot !== null && foundTree !== null) {
+            if (rootEl !== null && (rootEl !== foundRoot || treeEl !== foundTree)) restoreRoot()
+            if (panelHost === null) {
+              panelHost = document.createElement('div')
+              panelHost.className = 'dsh-run-monitor-panel-host'
+              panelHost.style.display = 'none'
+            }
+            if (panelHost.parentElement !== foundRoot) foundRoot.insertBefore(panelHost, foundTree.nextSibling)
+            rootEl = foundRoot
+            treeEl = foundTree
+            panelOk = true
+          } else {
+            restoreRoot()
+            detach(panelHost)
+          }
+          const fallback = !barOk && waited && !layoutIsRail()
+          publish(barOk ? barHost : null, panelOk ? panelHost : null, fallback)
+        }
+        place()
+        // 工作区浏览器重渲染时容器会被移除，补回原位，portal 才有落点。
+        const timer = window.setInterval(place, 500)
+        const fallbackTimer = window.setTimeout(() => {
+          waited = true
+          place()
+        }, 1200)
         return () => {
-          window.clearInterval(retry)
-          window.clearInterval(keep)
-          if (barHost !== null && barHost.parentElement !== null) barHost.parentElement.removeChild(barHost)
-          if (panelHost !== null && panelHost.parentElement !== null) panelHost.parentElement.removeChild(panelHost)
-          setHosts(null)
+          disposed = true
+          window.clearInterval(timer)
+          window.clearTimeout(fallbackTimer)
+          restoreRoot()
+          detach(barHost)
+          detach(panelHost)
         }
       }, [])
 
       React.useEffect(() => {
-        if (hosts === null) return undefined
-        const root = hosts.panel.parentElement
+        if (view.panel === null) return undefined
+        const root = view.panel.parentElement
         if (root === null) return undefined
         const filtering = tab !== 'workspace'
         root.classList.toggle('dsh-run-monitor-filtering', filtering)
         const tree = root.querySelector(':scope > .bw-tree')
         if (tree !== null) tree.style.display = filtering ? 'none' : ''
-        hosts.panel.style.display = filtering ? '' : 'none'
-        return undefined
-      }, [hosts, tab])
+        view.panel.style.display = filtering ? '' : 'none'
+        return () => {
+          root.classList.remove('dsh-run-monitor-filtering')
+          const current = root.querySelector(':scope > .bw-tree')
+          if (current !== null) current.style.display = ''
+        }
+      }, [view.panel, tab])
 
-      const statusMap =
-        typeof props.useSessionStatus === 'function' ? props.useSessionStatus((value) => value) : null
-      const counts = countsOf(state.tasks, statusMap)
+      const statusMap = useSafeSessionStatus(props.useSessionStatus)
+      const tasks = withSessionStatus(state.tasks, statusMap)
       const completedUnread = (task) => isUnreadCompletion(task, statusMap, seen)
+      const counts = countsOf(tasks, completedUnread)
 
-      if (hosts === null) return null
+      React.useEffect(() => {
+        if (rememberHostUnread(statusMap)) void refresh()
+      }, [statusMap])
+
+      if (view.bar === null && !view.fallback) return null
       const tabs = [
         { id: 'workspace', label: t('tabWorkspace'), count: 0 },
         { id: 'monitor', label: t('tabMonitor'), count: counts.awaiting + counts.completed + counts.running + counts.followed },
@@ -1414,112 +1605,44 @@ window.__ModuleLoader__.load({
         h('div', { key: 'filters', className: 'dsh-run-monitor-bar__row' }, strip),
         h('div', { key: 'entry', className: 'dsh-run-monitor-bar__row' }, renderLauncher(state, true, false)),
       )
-      const portals = [ReactDOM.createPortal(bar, hosts.bar)]
-      if (tab !== 'workspace') {
-        const monitorProps = { openSession: props.openSession, deferSeen: true }
-        portals.push(
-          ReactDOM.createPortal(
-            h(
-              'div',
-              { key: 'panel', className: 'dsh-run-monitor-tab-panel', role: 'tabpanel' },
-              MONITOR_GROUPS.map((group) => sectionOf(group, state.tasks, monitorProps, completedUnread, {}, () => {})),
+      const monitorPanel = (key) =>
+        h(
+          'div',
+          { key, className: 'dsh-run-monitor-tab-panel', role: 'tabpanel' },
+          MONITOR_GROUPS.map((group) =>
+            sectionOf(
+              group,
+              tasks,
+              { openSession: props.openSession, deferSeen: true },
+              completedUnread,
+              {},
+              () => {},
             ),
-            hosts.panel,
           ),
+        )
+
+      // 没有 createPortal 时 view.fallback 已置为 true，直接走下面的兜底浮层。
+      if (view.fallback) {
+        return h(
+          'div',
+          { key: 'fallback', className: 'dsh-run-monitor-tabs-fallback', role: 'region' },
+          bar,
+          tab !== 'workspace' ? monitorPanel('fallback-panel') : null,
+        )
+      }
+      const portals = [ReactDOM.createPortal(bar, view.bar)]
+      if (tab !== 'workspace' && view.panel !== null) {
+        portals.push(ReactDOM.createPortal(monitorPanel('panel'), view.panel))
+      } else if (tab !== 'workspace' && view.panel === null) {
+        // 页脚能定位、工作区树定位失败：Tab 留在页脚，监控列表单独浮出，原树不动。
+        return h(
+          React.Fragment,
+          null,
+          portals,
+          h('div', { key: 'fallback-panel', className: 'dsh-run-monitor-tabs-fallback' }, monitorPanel('fallback-panel')),
         )
       }
       return portals
-    }
-
-    function UnreadMenuItem(props) {
-      if (nativeSessionMenu) return null
-      const sessionId = props?.sessionId
-      if (typeof sessionId !== 'string' || sessionId === '') return null
-      const openState = typeof props?.useMenuOpenState === 'function' ? props.useMenuOpenState() : null
-      const close = Array.isArray(openState) && typeof openState[1] === 'function' ? openState[1] : null
-      const onSelect = () => {
-        if (close !== null) close(false)
-        markForcedUnread(sessionId)
-      }
-      return h(
-        'button',
-        { type: 'button', role: 'menuitem', className: 'dsh-run-monitor-menu-item', onClick: onSelect },
-        h(
-          'svg',
-          {
-            viewBox: '0 0 16 16',
-            width: 14,
-            height: 14,
-            fill: 'none',
-            stroke: 'currentColor',
-            strokeWidth: 1.4,
-            'aria-hidden': true,
-          },
-          h('circle', { cx: 8, cy: 8, r: 5.2, fill: 'currentColor', stroke: 'none' }),
-        ),
-        h('span', null, t('markUnread')),
-      )
-    }
-
-    function FollowMenuItem(props) {
-      useStore(store)
-      if (nativeSessionMenu) return null
-      const sessionId = props?.sessionId
-      if (typeof sessionId !== 'string' || sessionId === '') return null
-      const openState = typeof props?.useMenuOpenState === 'function' ? props.useMenuOpenState() : null
-      const close = Array.isArray(openState) && typeof openState[1] === 'function' ? openState[1] : null
-      const active = followed.has(sessionId)
-      const onSelect = () => {
-        if (close !== null) close(false)
-        toggleFollow(sessionId)
-      }
-      return h(
-        'button',
-        { type: 'button', role: 'menuitem', className: 'dsh-run-monitor-menu-item', onClick: onSelect },
-        h(
-          'svg',
-          {
-            viewBox: '0 0 16 16',
-            width: 14,
-            height: 14,
-            fill: active ? 'currentColor' : 'none',
-            stroke: 'currentColor',
-            strokeWidth: 1.3,
-            strokeLinejoin: 'round',
-            'aria-hidden': true,
-          },
-          h('path', { d: STAR_PATH }),
-        ),
-        h('span', null, t(active ? 'unfollow' : 'follow')),
-      )
-    }
-
-    // A row whose shell state is idle loses its status dot, so a completion the
-    // user marked unread needs a mark of its own in the same 16px seat.
-    function UnreadDot(props) {
-      useStore(store)
-      const sessionId = typeof props?.sessionId === 'string' ? props.sessionId : ''
-      const marked = sessionId !== '' && forcedUnread.has(sessionId)
-      React.useEffect(() => {
-        if (!marked) return undefined
-        // Opening the conversation counts as reading it: any click on this row
-        // clears the forced mark, so the dot and the monitor entry both go away.
-        const node = document.querySelector('.dsh-run-monitor-unread-dot[data-sid="' + sessionId + '"]')
-        const row = node !== null ? node.closest('.bw-row') : null
-        if (row === null) return undefined
-        const onOpen = () => clearForcedUnread(sessionId)
-        row.addEventListener('click', onOpen, true)
-        return () => row.removeEventListener('click', onOpen, true)
-      }, [marked, sessionId])
-      if (!marked) return null
-      const label = t('markUnread')
-      return h('span', {
-        className: 'dsh-run-monitor-unread-dot',
-        'data-sid': sessionId,
-        role: 'img',
-        'aria-label': label,
-        title: label,
-      })
     }
 
     function Launcher(props) {
@@ -1611,13 +1734,20 @@ window.__ModuleLoader__.load({
       const [collapsed, setCollapsed] = React.useState({})
       const toggleSection = (name) =>
         setCollapsed((previous) => ({ ...previous, [name]: previous[name] !== true }))
-      // Host-shipped per-session status projection: `completionUnread` is the
-      // shell's own "finished, not opened yet" flag, so 已完成 can follow the
-      // conversation the user actually looked at instead of our click history.
-      const statusMap =
-        typeof props.useSessionStatus === 'function' ? props.useSessionStatus((value) => value) : null
+      // Host-shipped per-session status projection: running / pendingInteraction /
+      // completionUnread. Missing projection falls back to the Host-derived state.
+      const statusMap = useSafeSessionStatus(props.useSessionStatus)
+      const tasks = withSessionStatus(state.tasks, statusMap)
       const completedUnread = (task) => isUnreadCompletion(task, statusMap, seen)
-      const counts = countsOf(state.tasks, statusMap)
+      const counts = countsOf(tasks, completedUnread)
+
+      React.useEffect(() => {
+        if (rememberHostUnread(statusMap)) void refresh()
+      }, [statusMap])
+
+      React.useEffect(() => {
+        trackStates(tasks)
+      }, [state.tasks, statusMap])
 
       // The sidebar bubbles mount before the projection settles, so they render
       // whatever this popover publishes — same predicate as the sections.
@@ -1803,14 +1933,14 @@ window.__ModuleLoader__.load({
         )
       }
 
-      if (state.loading && state.tasks.length === 0) {
+      if (state.loading && tasks.length === 0) {
         sections.push(h('div', { className: 'dsh-run-monitor-empty', key: 'loading' }, t('loading')))
       } else {
         for (const group of GROUPS) {
           if (group.state === 'completed') {
             sections.push(h('div', { className: 'dsh-run-monitor-divider', key: 'divider', role: 'separator' }))
           }
-          sections.push(sectionOf(group, state.tasks, props, completedUnread, collapsed, toggleSection))
+          sections.push(sectionOf(group, tasks, props, completedUnread, collapsed, toggleSection))
         }
       }
 
@@ -2030,25 +2160,34 @@ window.__ModuleLoader__.load({
                 visible.map((task) =>
                   h(
                     'li',
-                    { key: task.id, className: 'dsh-run-monitor-item' },
+                    {
+                      key: task.id,
+                      className:
+                        'dsh-run-monitor-item' +
+                        (props.deferSeen === true && lastOpenedId === task.id ? ' is-opened' : ''),
+                    },
                     h(
                       'button',
                       {
                         type: 'button',
-                        className:
-                          'dsh-run-monitor-row' +
-                          (props.deferSeen === true && lastOpenedId === task.id ? ' is-opened' : ''),
+                        className: 'dsh-run-monitor-row',
                         title: task.title,
                         onClick: () => {
                           if (!props.openSession(task.id)) return
-                          if (props.deferSeen === true && monitorStateOf(task, completedUnread) !== 'followed') {
-                            // 未读面板里点开会话先保留这一行：等打开下一个会话
-                            // 或切换 tab 时，再把上一次点开的标为已读。
+                          if (props.deferSeen === true) {
                             flushDeferred()
-                            deferredHold.add(task.id)
+                            // 每个分组（包括关注中）都跟随最近一次点击的会话。
                             lastOpenedId = task.id
-                            if (task.state === 'completed') deferredSeen = task
-                            if (forcedUnread.has(task.id)) deferredForced.add(task.id)
+                            if (monitorStateOf(task, completedUnread) !== 'followed') {
+                              // 未读面板里点开会话先保留这一行：等打开下一个会话
+                              // 或切换 tab 时，再把上一次点开的标为已读。
+                              deferredHold.add(task.id)
+                              if (task.state === 'completed') deferredSeen = task
+                              if (forcedUnread.has(task.id)) deferredForced.add(task.id)
+                            } else {
+                              if (task.state === 'completed') markSeen(task)
+                              clearForcedUnread(task.id)
+                            }
                             store.set({})
                           } else {
                             if (task.state === 'completed') markSeen(task)
@@ -2154,11 +2293,13 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function countsOf(tasks, statusMap) {
+    function countsOf(tasks, completedUnread) {
+      if (typeof completedUnread !== 'function') {
+        completedUnread = (task) => isUnreadCompletion(task, null, seen)
+      }
       const counts = { running: 0, awaiting: 0, completed: 0, followed: 0 }
-      const unread = (task) => isUnreadCompletion(task, statusMap, seen)
       for (const task of tasks) {
-        const state = monitorStateOf(task, unread)
+        const state = monitorStateOf(task, completedUnread)
         if (state !== '' && counts[state] !== undefined) counts[state] += 1
       }
       return counts
