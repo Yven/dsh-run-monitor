@@ -86,7 +86,7 @@ DSH Web 界面插件。在左侧栏页脚区提供「筛选 + 运行监控入口
 dsh plugin --profile desktop add dsh-run-monitor
 
 # 或锁定到指定版本
-dsh plugin --profile desktop add dsh-run-monitor@0.5.0
+dsh plugin --profile desktop add dsh-run-monitor@0.5.1
 ```
 
 也可以直接从 GitHub 安装（适合想跟 `main` 或某个 commit 的情况）：
@@ -96,7 +96,7 @@ dsh plugin --profile desktop add dsh-run-monitor@0.5.0
 dsh plugin --profile desktop add github:Yven/dsh-run-monitor
 
 # 或显式指定分支 / tag / commit 来锁定版本
-dsh plugin --profile desktop add github:Yven/dsh-run-monitor#v0.5.0
+dsh plugin --profile desktop add github:Yven/dsh-run-monitor#v0.5.1
 ```
 
 `dsh plugin` 会把包转发给 profile 目录里的 pnpm 安装，成功后把 `dsh-run-monitor` 登记进 profile 的 `dsh.profile.bundles`——正是这一步让插件真正生效。装完刷新页面即可。

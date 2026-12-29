@@ -76,7 +76,6 @@ window.__ModuleLoader__.load({
         noRunning: '没有正在执行的任务',
         noAwaiting: '没有等待回复的任务',
         noCompleted: '没有未读的已完成任务',
-        markUnread: '标为未读',
         follow: '关注此会话',
         unfollow: '取消关注此会话',
         followed: '关注中',
@@ -136,7 +135,6 @@ window.__ModuleLoader__.load({
         noRunning: 'No task is running right now',
         noAwaiting: 'No task is waiting for a reply',
         noCompleted: 'No unread finished task',
-        markUnread: 'Mark as unread',
         follow: 'Follow this session',
         unfollow: 'Unfollow this session',
         followed: 'Following',
@@ -386,9 +384,9 @@ window.__ModuleLoader__.load({
     }
 
     /**
-     * Local fallback for the right-click "mark as unread" verb when the Host
-     * status table or its mark action is unavailable. When the official table
-     * is present, official completionUnread stays authoritative.
+     * Legacy local unread markers persisted by older plugin versions. Kept so
+     * existing markers still resolve and clear when the session is opened;
+     * this plugin no longer registers a "mark as unread" menu action.
      */
     const forcedUnread = loadForcedUnread()
     // Host-confirmed unread marks (native context menu / other clients). IDs
@@ -470,7 +468,7 @@ window.__ModuleLoader__.load({
       return added
     }
 
-    /** 关注的会话（监控中“关注中”分组的来源），与标为未读一样持久化。 */
+    /** 关注的会话（监控中“关注中”分组的来源），持久化到 localStorage。 */
     const followed = loadFollowed()
 
     function loadFollowed() {
@@ -974,39 +972,8 @@ window.__ModuleLoader__.load({
         }
         openTarget = openSession
 
-        // Mark as unread through the Host's shared session-status table when it
-        // is available: opening the Session anywhere then clears it naturally.
-        // Older or unsynchronized hosts fall back to the local marker.
-        const markUnread = (sessionId) => {
-          let table = null
-          try {
-            table = ctx.get?.('uiSession:sessionStatus') ?? ctx.get?.('uiSession')?.sessionStatus
-          } catch {
-            table = null
-          }
-          if (!table || typeof table.mark !== 'function') {
-            markForcedUnread(sessionId)
-            return
-          }
-          Promise.resolve()
-            .then(() => table.mark(sessionId, true))
-            .then(
-              () => {
-                if (forcedUnread.delete(sessionId)) {
-                  saveForcedUnread()
-                  store.set({})
-                }
-                void refresh()
-              },
-              () => {
-                markForcedUnread(sessionId)
-              },
-            )
-        }
-
         // Sidebar right-click: the shared context menu takes per-target
-        // contributions, so a completion the user already read can be pushed
-        // back to unread without touching the shell's own read state.
+        // contributions, so the follow state can be toggled here.
         if (typeof ctx.inject === 'function') {
           try {
             ctx.inject(['contextMenus'], (scoped) => {
@@ -1025,11 +992,6 @@ window.__ModuleLoader__.load({
                         id: 'dsh-run-monitor-follow',
                         label: followed.has(sessionId) ? t('unfollow') : t('follow'),
                         run: () => toggleFollow(sessionId),
-                      },
-                      {
-                        id: 'dsh-run-monitor-unread',
-                        label: t('markUnread'),
-                        run: () => markUnread(sessionId),
                       },
                     ]
                   },
